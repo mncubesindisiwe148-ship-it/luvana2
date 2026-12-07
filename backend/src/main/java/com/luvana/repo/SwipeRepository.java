@@ -40,4 +40,8 @@ public interface SwipeRepository extends JpaRepository<Swipe, UUID> {
               and s.fromUserId in (select t.toUserId from Swipe t where t.fromUserId = :me and t.liked = true)
             """)
     long countNewMatches(@Param("me") UUID me, @Param("since") Instant since);
+
+    /** How many likes I have sent since {@code since} (used for the daily limit). */
+    @Query("select count(s) from Swipe s where s.fromUserId = :me and s.liked = true and s.createdAt >= :since")
+    long countLikesSentSince(@Param("me") UUID me, @Param("since") Instant since);
 }

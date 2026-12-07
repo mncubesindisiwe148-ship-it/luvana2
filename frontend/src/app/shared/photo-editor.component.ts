@@ -73,7 +73,7 @@ const MAX_ZOOM = 4;
       }
       .frame {
         width: 100%;
-        max-width: 280px;
+        max-width: 220px;
         aspect-ratio: 4 / 5;
         border-radius: 22px;
         background: var(--sky-200);
@@ -85,7 +85,7 @@ const MAX_ZOOM = 4;
         align-items: center;
         gap: 10px;
         width: 100%;
-        max-width: 280px;
+        max-width: 220px;
         color: var(--navy-800);
         font-weight: 700;
       }

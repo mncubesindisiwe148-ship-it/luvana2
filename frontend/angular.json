@@ -23,6 +23,7 @@
             "assets": [
               { "glob": "manifest.json", "input": "src", "output": "/" },
               { "glob": "sw.js", "input": "src", "output": "/" },
+              { "glob": "config.json", "input": "src", "output": "/" },
               { "glob": "*", "input": "src/icons", "output": "/icons" }
             ],
             "styles": ["src/styles.css"],

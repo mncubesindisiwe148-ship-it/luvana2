@@ -40,9 +40,11 @@ public class ProfileService {
     private final PhotoRepository photos;
     private final PasswordEncoder encoder;
     private final FaceVerificationService faces;
+    private final LikeLimitService likeLimit;
 
     public ProfileService(UserRepository users, VoiceNoteRepository voices, PhotoRepository photos,
-                          PasswordEncoder encoder, FaceVerificationService faces) {
+                          PasswordEncoder encoder, FaceVerificationService faces, LikeLimitService likeLimit) {
+        this.likeLimit = likeLimit;
         this.users = users;
         this.voices = voices;
         this.photos = photos;
@@ -64,7 +66,8 @@ public class ProfileService {
         List<Integer> slots = photos.slots(u.getId());
         return new MeResponse(u.getId(), u.getEmail(), u.getFirstName(), u.getBirthDate(), u.getGender(),
                 u.getInterestedIn(), u.getCity(), u.getBio(), u.getPromptQuestion(), u.getPromptAnswer(),
-                duration != null, duration, !slots.isEmpty(), slots, u.isVerified(), u.isProfileComplete());
+                duration != null, duration, !slots.isEmpty(), slots, u.isVerified(), u.isPremium(),
+                u.isPremium() ? u.getPremiumUntil() : null, likeLimit.likesLeft(u), u.isProfileComplete());
     }
 
     public MeResponse me(UUID id) {

@@ -1,6 +1,6 @@
 /* Luvana service worker: makes the app installable and fast to reopen on phones.
  * It never touches /api, so profiles, photos, voice notes and chats are always live. */
-const CACHE = 'luvana-shell-v1';
+const CACHE = 'luvana-shell-v2';
 const SHELL = ['/', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -21,7 +21,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
 
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')
-      || url.pathname.startsWith('/actuator/')) {
+      || url.pathname.startsWith('/actuator/') || url.pathname === '/config.json') {
     return; // network only
   }
 

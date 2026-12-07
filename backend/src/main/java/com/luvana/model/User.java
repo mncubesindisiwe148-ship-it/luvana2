@@ -57,6 +57,8 @@ public class User {
     @Column(nullable = false)
     private boolean verified;
 
+    private Instant premiumUntil;
+
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -232,5 +234,17 @@ public class User {
 
     public void setVerified(boolean verified) {
         this.verified = verified;
+    }
+
+    public Instant getPremiumUntil() {
+        return premiumUntil;
+    }
+
+    public void setPremiumUntil(Instant premiumUntil) {
+        this.premiumUntil = premiumUntil;
+    }
+
+    public boolean isPremium() {
+        return premiumUntil != null && premiumUntil.isAfter(Instant.now());
     }
 }

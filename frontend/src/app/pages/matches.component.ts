@@ -48,8 +48,6 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
       }
       .profile-modal {
         text-align: left;
-        max-height: 92vh;
-        max-height: 92dvh;
         overflow-y: auto;
       }
       .pm-name {
@@ -136,7 +134,7 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
     </div>
 
     @if (profileOpen()) {
-      <div class="overlay" role="dialog" aria-modal="true" aria-label="Profile" (click)="closeProfile()">
+      <div class="overlay soft" role="dialog" aria-modal="true" aria-label="Profile" (click)="closeProfile()">
         <div class="panel modal profile-modal" (click)="$event.stopPropagation()">
           @if (profileLoading()) {
             <p class="muted-dark">Loading profile…</p>
@@ -144,7 +142,7 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
             <p class="error" role="alert">{{ profileError() }}</p>
           } @else {
           @if (profile(); as c) {
-            <app-photo-gallery [userId]="c.id" [slots]="c.photoSlots" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="4 / 5" />
+            <app-photo-gallery [userId]="c.id" [slots]="c.photoSlots" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="16 / 10" />
             <h2 class="pm-name">{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
             <p class="pm-city">{{ c.city }}</p>
             <app-voice-player [userId]="c.id" [seconds]="c.voiceDurationSeconds" />
