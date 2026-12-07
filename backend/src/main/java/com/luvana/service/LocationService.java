@@ -22,7 +22,7 @@ public class LocationService {
 
     private static final Logger log = LoggerFactory.getLogger(LocationService.class);
     private static final List<String> CITY_KEYS =
-            List.of("city", "town", "village", "municipality", "suburb", "county", "state_district", "state");
+            List.of("city", "town", "village", "suburb", "city_district", "municipality", "county", "state_district", "state");
 
     private final RestClient rest;
 
@@ -41,7 +41,7 @@ public class LocationService {
         JsonNode node;
         try {
             node = rest.get()
-                    .uri("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1"
+                    .uri("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&addressdetails=1"
                             + "&accept-language=en&lat={lat}&lon={lon}",
                             String.format(Locale.ROOT, "%.5f", lat), String.format(Locale.ROOT, "%.5f", lon))
                     .retrieve()
@@ -56,12 +56,23 @@ public class LocationService {
             for (String key : CITY_KEYS) {
                 JsonNode value = address.get(key);
                 if (value != null && !value.asText().isBlank()) {
-                    String city = value.asText().trim();
+                    String city = tidy(value.asText());
+                    if (city.isBlank()) {
+                        continue;
+                    }
                     return city.length() > 80 ? city.substring(0, 80) : city;
                 }
             }
         }
         throw new ApiException(HttpStatus.NOT_FOUND, "NO_CITY",
                 "We couldn't work out your city from that location. Please type it in.");
+    }
+
+    /** Removes council wording such as "City of ... Metropolitan Municipality" so only the place name is left. */
+    private static String tidy(String name) {
+        String n = name.trim();
+        n = n.replaceAll("(?i)\\s+(metropolitan|local|district)?\\s*municipality$", "");
+        n = n.replaceAll("(?i)^(city of|municipality of)\\s+", "");
+        return n.trim();
     }
 }
