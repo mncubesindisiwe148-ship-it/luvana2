@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, Gender, Interest, Me, ProfileInput } from '../core/api.service';
@@ -134,7 +134,7 @@ const PROMPTS = [
             </div>
             <p class="hint-center">Want a different one? Choose it below.</p>
           }
-          <app-photo-picker (picked)="onPhoto($event)" />
+          <app-photo-picker #picker (picked)="onPhoto($event)" />
           <button type="button" class="btn btn-block" (click)="savePhoto()" [disabled]="savingPhoto() || !newPhoto()">
             {{ savingPhoto() ? 'Saving…' : 'Save photo' }}
           </button>
@@ -155,7 +155,7 @@ const PROMPTS = [
           }
           @if (hasVoice() && !newVoice()) {
             <p class="current">Your current voice note</p>
-            <app-voice-player [userId]="myId()" [seconds]="voiceSeconds()" />
+            <app-voice-player [userId]="myId()" [seconds]="voiceSeconds()" [version]="voiceVersion()" />
             <p class="hint-center">Want a different one? Record it below.</p>
           }
           <app-voice-recorder (recorded)="onRecorded($event)" />
@@ -301,6 +301,8 @@ export class OnboardingComponent implements OnInit {
   private auth = inject(AuthService);
   private router = inject(Router);
 
+  @ViewChild('picker') picker?: PhotoPickerComponent;
+
   readonly prompts = PROMPTS;
   readonly myId = signal('');
   readonly complete = signal(false);
@@ -310,6 +312,7 @@ export class OnboardingComponent implements OnInit {
   readonly hasVoice = signal(false);
   readonly voiceSeconds = signal(0);
   readonly photoVersion = signal(0);
+  readonly voiceVersion = signal(0);
   readonly newPhoto = signal<Blob | null>(null);
   readonly newVoice = signal<RecordedVoice | null>(null);
 
@@ -433,7 +436,8 @@ export class OnboardingComponent implements OnInit {
         this.savingPhoto.set(false);
         this.applyMe(me);
         this.newPhoto.set(null);
-        this.photoVersion.update((v) => v + 1);
+        this.photoVersion.set(Date.now()); // new number = browser must fetch the new picture
+        this.picker?.reset(); // clear the preview so only the saved photo is shown
         this.photoOk.set(this.nextHint(me, 'Photo saved.'));
       },
       error: (e) => {
@@ -462,6 +466,7 @@ export class OnboardingComponent implements OnInit {
         this.savingVoice.set(false);
         this.applyMe(me);
         this.newVoice.set(null);
+        this.voiceVersion.set(Date.now());
         this.voiceOk.set(this.nextHint(me, 'Voice note saved.'));
       },
       error: (e) => {

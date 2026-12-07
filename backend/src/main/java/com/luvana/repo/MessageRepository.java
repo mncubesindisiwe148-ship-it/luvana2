@@ -28,4 +28,8 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     @Modifying
     @Query("update Message m set m.readAt = :now where m.recipientId = :me and m.senderId = :other and m.readAt is null")
     int markRead(@Param("me") UUID me, @Param("other") UUID other, @Param("now") Instant now);
+
+    @Modifying
+    @Query("delete from Message m where (m.senderId = :a and m.recipientId = :b) or (m.senderId = :b and m.recipientId = :a)")
+    int deleteBetween(@Param("a") UUID a, @Param("b") UUID b);
 }

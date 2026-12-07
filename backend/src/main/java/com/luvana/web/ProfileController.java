@@ -59,7 +59,9 @@ public class ProfileController {
         Photo p = profiles.photoFor(userId, ownerId);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(p.getContentType()))
-                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(10)).cachePrivate())
+                .cacheControl(userId.equals(ownerId)
+                        ? CacheControl.noCache().cachePrivate()
+                        : CacheControl.maxAge(Duration.ofMinutes(10)).cachePrivate())
                 .body(p.getData());
     }
 
@@ -76,7 +78,9 @@ public class ProfileController {
         VoiceNote v = profiles.voiceFor(userId, ownerId);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(v.getContentType()))
-                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(10)).cachePrivate())
+                .cacheControl(userId.equals(ownerId)
+                        ? CacheControl.noCache().cachePrivate()
+                        : CacheControl.maxAge(Duration.ofMinutes(10)).cachePrivate())
                 .body(v.getData());
     }
 }

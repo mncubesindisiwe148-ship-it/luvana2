@@ -119,6 +119,8 @@ import { ApiService } from '../core/api.service';
 export class VoicePlayerComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) userId!: string;
   @Input() seconds: number | null = null;
+  /** Change this number to force a fresh download (after a new voice note is saved). */
+  @Input() version = 0;
 
   private api = inject(ApiService);
 
@@ -132,7 +134,7 @@ export class VoicePlayerComponent implements OnChanges, OnDestroy {
   private url: string | null = null;
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['userId']) {
+    if (changes['userId'] || changes['version']) {
       this.cleanup();
       this.label.set(this.format(this.seconds ?? 0));
       this.load();
@@ -158,7 +160,7 @@ export class VoicePlayerComponent implements OnChanges, OnDestroy {
     const id = this.userId;
     this.loading.set(true);
     this.error.set(null);
-    this.api.voice(id).subscribe({
+    this.api.voice(id, this.version).subscribe({
       next: (blob) => {
         if (id !== this.userId) {
           return; // the card changed while this was downloading

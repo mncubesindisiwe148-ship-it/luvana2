@@ -116,8 +116,10 @@ export class ApiService {
     return this.http.post<Me>('/api/me/photo', form);
   }
 
-  photo(userId: string): Observable<Blob> {
-    return this.http.get(`/api/photo/${userId}`, { responseType: 'blob' });
+  /** A non-zero version adds ?v= so the browser fetches the new picture instead of its cached copy. */
+  photo(userId: string, version = 0): Observable<Blob> {
+    const q = version ? `?v=${version}` : '';
+    return this.http.get(`/api/photo/${userId}${q}`, { responseType: 'blob' });
   }
 
   deleteAccount(password: string) {
@@ -142,12 +144,17 @@ export class ApiService {
     return this.http.post<void>(`/api/seen/${tab}`, {});
   }
 
-  voice(userId: string): Observable<Blob> {
-    return this.http.get(`/api/voice/${userId}`, { responseType: 'blob' });
+  voice(userId: string, version = 0): Observable<Blob> {
+    const q = version ? `?v=${version}` : '';
+    return this.http.get(`/api/voice/${userId}${q}`, { responseType: 'blob' });
   }
 
   discover(): Observable<Card[]> {
     return this.http.get<Card[]>('/api/discover');
+  }
+
+  removeMatch(userId: string) {
+    return this.http.post<void>(`/api/matches/${userId}/remove`, {});
   }
 
   swipe(userId: string, liked: boolean): Observable<SwipeResult> {

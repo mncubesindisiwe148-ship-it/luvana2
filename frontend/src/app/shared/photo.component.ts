@@ -57,7 +57,8 @@ export class PhotoComponent implements OnChanges, OnDestroy {
     if ((changes['userId'] || changes['version']) && this.userId) {
       this.release();
       const id = this.userId;
-      this.api.photo(id).subscribe({
+      const v = this.version;
+      this.api.photo(id, v).subscribe({
         next: (blob) => {
           if (id !== this.userId) {
             return;

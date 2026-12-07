@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, Card, SwipeResult } from '../core/api.service';
 import { errorInfo } from '../core/errors';
@@ -9,6 +9,55 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
   selector: 'app-discover',
   standalone: true,
   imports: [RouterLink, VoicePlayerComponent, PhotoComponent],
+  styles: [
+    `
+      .swipe-hint {
+        text-align: center;
+        font-size: 0.85rem;
+        color: var(--sky-300);
+        margin: 0 0 12px;
+      }
+      .swipeable {
+        position: relative;
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: grab;
+        transition: transform 0.18s ease-out;
+        will-change: transform;
+      }
+      .swipeable.dragging {
+        transition: none;
+        cursor: grabbing;
+      }
+      .stamp {
+        position: absolute;
+        top: 22px;
+        z-index: 3;
+        padding: 4px 14px;
+        border: 4px solid;
+        border-radius: 12px;
+        font: 800 1.6rem var(--sans);
+        letter-spacing: 2px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .like-stamp {
+        left: 22px;
+        color: #1d7a46;
+        border-color: #1d7a46;
+        transform: rotate(-12deg);
+        background: rgba(255, 255, 255, 0.85);
+      }
+      .nope-stamp {
+        right: 22px;
+        color: #c0304f;
+        border-color: #c0304f;
+        transform: rotate(12deg);
+        background: rgba(255, 255, 255, 0.85);
+      }
+    `,
+  ],
   template: `
     <div class="container page">
       @if (error()) {
@@ -19,7 +68,18 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
         <p class="muted center">Finding voices near you…</p>
       } @else {
         @if (card(); as c) {
-        <article class="profile-card">
+        <p class="swipe-hint">← Swipe left to pass · Swipe right to like →</p>
+        <article
+          class="profile-card swipeable"
+          [class.dragging]="dragging()"
+          [style.transform]="cardTransform()"
+          (pointerdown)="onDown($event)"
+          (pointermove)="onMove($event)"
+          (pointerup)="onUp($event)"
+          (pointercancel)="onCancel($event)"
+        >
+          <span class="stamp like-stamp" [style.opacity]="likeOpacity()">LIKE</span>
+          <span class="stamp nope-stamp" [style.opacity]="nopeOpacity()">PASS</span>
           <app-photo class="pc-photo" [userId]="c.id" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="4 / 5" />
           <div class="pc-head">
             <h2>{{ c.firstName }}, {{ c.age }}</h2>
@@ -73,8 +133,107 @@ export class DiscoverComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly match = signal<SwipeResult | null>(null);
 
+  // ---- swipe gesture state ----
+  readonly dragX = signal(0);
+  readonly dragging = signal(false);
+  private startX = 0;
+  private startY = 0;
+  private pointerId: number | null = null;
+  private moved = false;
+  private readonly threshold = 100;
+
+  readonly cardTransform = computed(() => {
+    const x = this.dragX();
+    return x === 0 ? '' : `translateX(${x}px) rotate(${x / 18}deg)`;
+  });
+  readonly likeOpacity = computed(() => Math.min(1, Math.max(0, this.dragX() / this.threshold)));
+  readonly nopeOpacity = computed(() => Math.min(1, Math.max(0, -this.dragX() / this.threshold)));
+
   ngOnInit(): void {
     this.load();
+  }
+
+  onDown(e: PointerEvent): void {
+    if (this.busy() || this.pointerId !== null) {
+      return;
+    }
+    // Let buttons, the voice player and links work normally.
+    if ((e.target as HTMLElement).closest('button, a, input, audio, app-voice-player')) {
+      return;
+    }
+    this.pointerId = e.pointerId;
+    this.startX = e.clientX;
+    this.startY = e.clientY;
+    this.moved = false;
+  }
+
+  onMove(e: PointerEvent): void {
+    if (e.pointerId !== this.pointerId) {
+      return;
+    }
+    const dx = e.clientX - this.startX;
+    const dy = e.clientY - this.startY;
+    if (!this.moved) {
+      // Mostly vertical movement means the person is scrolling the page, not swiping.
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+        this.pointerId = null;
+        return;
+      }
+      if (Math.abs(dx) < 8) {
+        return;
+      }
+      this.moved = true;
+      this.dragging.set(true);
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    }
+    this.dragX.set(dx);
+  }
+
+  onUp(e: PointerEvent): void {
+    if (e.pointerId !== this.pointerId) {
+      return;
+    }
+    this.pointerId = null;
+    this.dragging.set(false);
+    const dx = this.dragX();
+    if (dx > this.threshold) {
+      this.flyAway(true);
+    } else if (dx < -this.threshold) {
+      this.flyAway(false);
+    } else {
+      this.dragX.set(0); // not far enough: spring back
+    }
+  }
+
+  onCancel(e: PointerEvent): void {
+    if (e.pointerId === this.pointerId) {
+      this.pointerId = null;
+      this.dragging.set(false);
+      this.dragX.set(0);
+    }
+  }
+
+  /** Arrow keys work on a computer: right = like, left = pass. */
+  @HostListener('window:keydown', ['$event'])
+  onKey(e: KeyboardEvent): void {
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || this.busy() || !this.card() || this.match()) {
+      return;
+    }
+    if (e.key === 'ArrowRight') {
+      this.flyAway(true);
+    } else if (e.key === 'ArrowLeft') {
+      this.flyAway(false);
+    }
+  }
+
+  /** Slides the card off the screen, then records the decision. */
+  private flyAway(liked: boolean): void {
+    if (this.busy()) {
+      return;
+    }
+    this.dragX.set(liked ? 700 : -700);
+    setTimeout(() => this.decide(liked), 180);
   }
 
   load(): void {
@@ -107,6 +266,7 @@ export class DiscoverComponent implements OnInit {
     this.api.swipe(c.id, liked).subscribe({
       next: (result) => {
         this.busy.set(false);
+        this.dragX.set(0);
         this.cards.update((list) => list.slice(1));
         if (result.matched) {
           this.match.set(result);
@@ -116,6 +276,7 @@ export class DiscoverComponent implements OnInit {
       },
       error: (e) => {
         this.busy.set(false);
+        this.dragX.set(0); // swipe failed: bring the card back
         this.error.set(errorInfo(e).message);
       },
     });

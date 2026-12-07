@@ -60,6 +60,12 @@ public class SocialController {
         return social.matches(userId);
     }
 
+    @PostMapping("/api/matches/{otherId}/remove")
+    public ResponseEntity<Void> removeMatch(@AuthenticationPrincipal UUID userId, @PathVariable UUID otherId) {
+        social.removeMatch(userId, otherId);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/api/chats/{otherId}/messages")
     public List<MessageDto> messages(@AuthenticationPrincipal UUID userId, @PathVariable UUID otherId) {
         return social.conversation(userId, otherId);

@@ -96,6 +96,20 @@ public class SocialService {
         return new SwipeResponse(matched, targetId, target.getFirstName());
     }
 
+    /**
+     * Removes a match. The conversation is deleted and my side becomes a "pass", so the two of us stop being
+     * matched and this person doesn't come back in my Discover. The other person is not notified.
+     */
+    @Transactional
+    public void removeMatch(UUID meId, UUID otherId) {
+        requireMatch(meId, otherId);
+        Swipe mine = swipes.findByFromUserIdAndToUserId(meId, otherId).orElseThrow(() ->
+                new ApiException(HttpStatus.NOT_FOUND, "NOT_MATCHED", "That match no longer exists."));
+        mine.setLiked(false);
+        swipes.save(mine);
+        messages.deleteBetween(meId, otherId);
+    }
+
     @Transactional(readOnly = true)
     public List<MatchResponse> matches(UUID meId) {
         Map<UUID, Integer> unread = new HashMap<>();

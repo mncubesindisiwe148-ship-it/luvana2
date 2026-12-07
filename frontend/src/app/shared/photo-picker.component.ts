@@ -101,6 +101,13 @@ export class PhotoPickerComponent implements OnDestroy {
     this.revoke();
   }
 
+  /** Clears the chosen preview (used after the photo has been saved). */
+  reset(): void {
+    this.revoke();
+    this.error.set(null);
+    this.picked.emit(null);
+  }
+
   private async shrink(file: File): Promise<Blob> {
     let bitmap: ImageBitmap;
     try {

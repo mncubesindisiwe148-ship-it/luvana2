@@ -17,6 +17,7 @@ import { NotificationsService } from '../core/notifications.service';
         <div class="chat-head">
           <a routerLink="/matches" aria-label="Back to matches">‹</a>
           <h2>{{ name() }}</h2>
+          <button type="button" class="more" (click)="showRemove.set(true)" aria-label="Remove match">Remove</button>
         </div>
 
         <div class="messages" #scroller>
@@ -51,12 +52,49 @@ import { NotificationsService } from '../core/notifications.service';
         </form>
       </section>
     </div>
+
+    @if (showRemove()) {
+      <div class="overlay" role="dialog" aria-modal="true" aria-label="Remove match">
+        <div class="panel modal">
+          <h2>Remove {{ name() }}?</h2>
+          <p>
+            You'll no longer be matched and your conversation will be deleted. {{ name() }} won't be notified and
+            won't appear in Discover again.
+          </p>
+          @if (removeError()) {
+            <p class="error" role="alert">{{ removeError() }}</p>
+          }
+          <div class="cta">
+            <button type="button" class="btn btn-danger" (click)="removeMatch()" [disabled]="removing()">
+              {{ removing() ? 'Removing…' : 'Remove match' }}
+            </button>
+            <button type="button" class="btn btn-ghost keep" (click)="showRemove.set(false)" [disabled]="removing()">
+              Keep match
+            </button>
+          </div>
+        </div>
+      </div>
+    }
   `,
   styles: [
     `
       .muted-dark {
         color: var(--navy-600);
         margin: 20px 0;
+      }
+      .more {
+        margin-left: auto;
+        background: transparent;
+        border: 1px solid var(--sky-300);
+        color: var(--sky-300);
+        border-radius: 999px;
+        padding: 6px 14px;
+        font: 600 0.85rem var(--sans);
+        cursor: pointer;
+      }
+      .keep {
+        color: var(--navy-800);
+        border-color: var(--navy-700);
       }
       .chat-error {
         margin: 0 12px 8px;
@@ -79,6 +117,9 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   readonly loading = signal(true);
   readonly sending = signal(false);
   readonly error = signal<string | null>(null);
+  readonly showRemove = signal(false);
+  readonly removing = signal(false);
+  readonly removeError = signal<string | null>(null);
   draft = '';
 
   private otherId = '';
@@ -123,6 +164,25 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
       el.scrollTop = el.scrollHeight;
       this.stickToBottom = false;
     }
+  }
+
+  removeMatch(): void {
+    if (this.removing()) {
+      return;
+    }
+    this.removing.set(true);
+    this.removeError.set(null);
+    this.api.removeMatch(this.otherId).subscribe({
+      next: () => {
+        this.removing.set(false);
+        this.showRemove.set(false);
+        this.router.navigateByUrl('/matches');
+      },
+      error: (e) => {
+        this.removing.set(false);
+        this.removeError.set(errorInfo(e).message);
+      },
+    });
   }
 
   hasText(): boolean {
