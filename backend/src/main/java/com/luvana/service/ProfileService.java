@@ -68,7 +68,9 @@ public class ProfileService {
 
     @Transactional
     public MeResponse updateProfile(UUID id, ProfileRequest r) {
-        int age = ageOf(r.birthDate());
+        User existing = load(id);
+        boolean alreadyLocked = existing.getBirthDate() != null && existing.getGender() != null;
+        int age = ageOf(alreadyLocked ? existing.getBirthDate() : r.birthDate());
         if (age < 18) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "UNDERAGE", "You must be 18 or older to use Luvana.");
         }
@@ -76,9 +78,14 @@ public class ProfileService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_BIRTHDATE", "Please enter a valid birth date.");
         }
         User u = load(id);
-        u.setFirstName(r.firstName().trim());
-        u.setBirthDate(r.birthDate());
-        u.setGender(r.gender());
+        // First name, birth date and gender can be chosen once. After that they are locked, even if
+        // someone sends different values straight to the API.
+        boolean locked = u.getBirthDate() != null && u.getGender() != null;
+        if (!locked) {
+            u.setFirstName(r.firstName().trim());
+            u.setBirthDate(r.birthDate());
+            u.setGender(r.gender());
+        }
         u.setInterestedIn(r.interestedIn());
         u.setCity(r.city().trim());
         u.setBio(r.bio().trim());

@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { ApiService, Gender, Interest, ProfileInput } from '../core/api.service';
+import { Router, RouterLink } from '@angular/router';
+import { ApiService, Gender, Interest, Me, ProfileInput } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { errorInfo } from '../core/errors';
 import { RecordedVoice, VoiceRecorderComponent } from '../shared/voice-recorder.component';
@@ -22,55 +22,65 @@ const PROMPTS = [
 @Component({
   selector: 'app-onboarding',
   standalone: true,
-  imports: [FormsModule, VoiceRecorderComponent, VoicePlayerComponent, PhotoComponent, PhotoPickerComponent],
+  imports: [FormsModule, RouterLink, VoiceRecorderComponent, VoicePlayerComponent, PhotoComponent, PhotoPickerComponent],
   template: `
     <div class="container page">
-      <div class="panel auth wide">
-        <div class="steps" aria-hidden="true">
-          <span class="on"></span>
-          <span [class.on]="step() >= 2"></span>
-          <span [class.on]="step() >= 3"></span>
-        </div>
+      <div class="stack">
+        <h1 class="center">{{ complete() ? 'Your profile' : "Let's build your profile" }}</h1>
 
-        @if (step() === 1) {
-          <h1>{{ editing() ? 'Your profile' : "Let's build your profile" }}</h1>
-          <p class="sub">Step 1 of 3 · The basics</p>
+        <ul class="checklist" aria-label="Profile progress">
+          <li [class.done]="detailsDone()"><span>{{ detailsDone() ? '✓' : '1' }}</span> Profile</li>
+          <li [class.done]="hasPhoto()"><span>{{ hasPhoto() ? '✓' : '2' }}</span> Photo</li>
+          <li [class.done]="hasVoice()"><span>{{ hasVoice() ? '✓' : '3' }}</span> Voice note</li>
+        </ul>
 
-          @if (error()) {
-            <p class="error" role="alert">{{ error() }}</p>
+        @if (complete()) {
+          <p class="live">Your profile is live. <a routerLink="/discover">Start discovering →</a></p>
+        } @else {
+          <p class="sub center">Complete all three cards below. Each one is saved on its own.</p>
+        }
+
+        <!-- ============ CARD 1: PROFILE ============ -->
+        <section class="panel card">
+          <h2>Your profile</h2>
+          @if (profileError()) {
+            <p class="error" role="alert">{{ profileError() }}</p>
           }
-
+          @if (profileOk()) {
+            <p class="ok" role="status">{{ profileOk() }}</p>
+          }
           <form (ngSubmit)="saveProfile()" novalidate>
-            <div class="row">
-              <div class="field">
-                <label for="firstName">First name</label>
-                <input id="firstName" name="firstName" [(ngModel)]="form.firstName" maxlength="50" />
-              </div>
-              <div class="field">
-                <label for="birthDate">Birth date</label>
-                <input id="birthDate" name="birthDate" type="date" [(ngModel)]="form.birthDate" [max]="maxBirthDate" />
-                <span class="hint">You must be 18 or older.</span>
-              </div>
+            <div class="field">
+              <label for="firstName">First name</label>
+              <input id="firstName" name="firstName" [(ngModel)]="form.firstName" maxlength="50" [disabled]="locked()" />
             </div>
-            <div class="row">
-              <div class="field">
-                <label for="gender">I am</label>
-                <select id="gender" name="gender" [(ngModel)]="form.gender">
-                  <option value="">Choose…</option>
-                  <option value="MAN">A man</option>
-                  <option value="WOMAN">A woman</option>
-                  <option value="NONBINARY">Non-binary</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="interestedIn">Show me</label>
-                <select id="interestedIn" name="interestedIn" [(ngModel)]="form.interestedIn">
-                  <option value="">Choose…</option>
-                  <option value="MEN">Men</option>
-                  <option value="WOMEN">Women</option>
-                  <option value="EVERYONE">Everyone</option>
-                </select>
-              </div>
+            <div class="field">
+              <label for="birthDate">Birth date</label>
+              <input id="birthDate" name="birthDate" type="date" [(ngModel)]="form.birthDate" [max]="maxBirthDate" [disabled]="locked()" />
+              @if (!locked()) {
+                <span class="hint">You must be 18 or older.</span>
+              }
+            </div>
+            <div class="field">
+              <label for="gender">I am</label>
+              <select id="gender" name="gender" [(ngModel)]="form.gender" [disabled]="locked()">
+                <option value="">Choose…</option>
+                <option value="MAN">A man</option>
+                <option value="WOMAN">A woman</option>
+                <option value="NONBINARY">Non-binary</option>
+              </select>
+              <span class="hint">
+                {{ locked() ? '🔒 First name, birth date and "I am" can’t be changed.' : 'Check these carefully: they can’t be changed after you save.' }}
+              </span>
+            </div>
+            <div class="field">
+              <label for="interestedIn">Show me</label>
+              <select id="interestedIn" name="interestedIn" [(ngModel)]="form.interestedIn">
+                <option value="">Choose…</option>
+                <option value="MEN">Men</option>
+                <option value="WOMEN">Women</option>
+                <option value="EVERYONE">Everyone</option>
+              </select>
             </div>
             <div class="field">
               <label for="city">City</label>
@@ -101,70 +111,64 @@ const PROMPTS = [
               <label for="promptAnswer">My answer</label>
               <textarea id="promptAnswer" name="promptAnswer" [(ngModel)]="form.promptAnswer" maxlength="300" rows="2"></textarea>
             </div>
-            <button class="btn btn-block" type="submit" [disabled]="busy()">
-              {{ busy() ? 'Saving…' : 'Continue to photo' }}
+            <button class="btn btn-block" type="submit" [disabled]="savingProfile()">
+              {{ savingProfile() ? 'Saving…' : 'Save profile' }}
             </button>
           </form>
-        } @else if (step() === 2) {
-          <h1>Add your photo</h1>
-          <p class="sub">
-            Step 2 of 3 · Choose a clear, recent photo of you. Every Luvana profile has a photo and a voice note.
-          </p>
+        </section>
 
-          @if (error()) {
-            <p class="error" role="alert">{{ error() }}</p>
+        <!-- ============ CARD 2: PHOTO ============ -->
+        <section class="panel card">
+          <h2>Add your photo</h2>
+          <p class="sub">Choose a clear, recent photo of you. Every Luvana profile has a photo.</p>
+          @if (photoError()) {
+            <p class="error" role="alert">{{ photoError() }}</p>
           }
-
+          @if (photoOk()) {
+            <p class="ok" role="status">{{ photoOk() }}</p>
+          }
           @if (hasPhoto() && !newPhoto()) {
             <p class="current">Your current photo</p>
             <div class="current-photo">
-              <app-photo [userId]="myId()" ratio="4 / 5" />
+              <app-photo [userId]="myId()" [version]="photoVersion()" ratio="4 / 5" />
             </div>
             <p class="hint-center">Want a different one? Choose it below.</p>
           }
-
           <app-photo-picker (picked)="onPhoto($event)" />
+          <button type="button" class="btn btn-block" (click)="savePhoto()" [disabled]="savingPhoto() || !newPhoto()">
+            {{ savingPhoto() ? 'Saving…' : 'Save photo' }}
+          </button>
+        </section>
 
-          <div class="buttons">
-            <button type="button" class="btn btn-ghost" (click)="step.set(1)" [disabled]="busy()">Back</button>
-            <button type="button" class="btn" (click)="savePhoto()" [disabled]="busy() || (!newPhoto() && !hasPhoto())">
-              {{ busy() ? 'Saving…' : 'Continue to voice note' }}
-            </button>
-          </div>
-        } @else {
-          <h1>Say hello</h1>
+        <!-- ============ CARD 3: VOICE ============ -->
+        <section class="panel card">
+          <h2>Say hello</h2>
           <p class="sub">
-            Step 3 of 3 · Your voice note is required. Introduce yourself, tell us what makes you laugh, or just say
-            what you'd say on a first date.
+            Your voice note is required. Introduce yourself, tell us what makes you laugh, or just say what you'd say
+            on a first date.
           </p>
-
-          @if (error()) {
-            <p class="error" role="alert">{{ error() }}</p>
+          @if (voiceError()) {
+            <p class="error" role="alert">{{ voiceError() }}</p>
           }
-
+          @if (voiceOk()) {
+            <p class="ok" role="status">{{ voiceOk() }}</p>
+          }
           @if (hasVoice() && !newVoice()) {
             <p class="current">Your current voice note</p>
             <app-voice-player [userId]="myId()" [seconds]="voiceSeconds()" />
             <p class="hint-center">Want a different one? Record it below.</p>
           }
-
           <app-voice-recorder (recorded)="onRecorded($event)" />
+          <button type="button" class="btn btn-block" (click)="saveVoice()" [disabled]="savingVoice() || !newVoice()">
+            {{ savingVoice() ? 'Saving…' : 'Save voice note' }}
+          </button>
+        </section>
 
-          <div class="buttons">
-            <button type="button" class="btn btn-ghost" (click)="step.set(2)" [disabled]="busy()">Back</button>
-            <button type="button" class="btn" (click)="finish()" [disabled]="busy() || (!newVoice() && !hasVoice())">
-              {{ busy() ? 'Saving…' : newVoice() ? 'Save voice note & start' : 'Continue' }}
-            </button>
-          </div>
-        }
-
-        @if (step() === 1) {
-          <div class="danger-zone">
-            <button type="button" class="btn btn-danger small" (click)="openDelete()" [disabled]="busy()">
-              Delete my account
-            </button>
-          </div>
-        }
+        <div class="danger-zone">
+          <button type="button" class="btn btn-danger small" (click)="openDelete()" [disabled]="deleting()">
+            Delete my account
+          </button>
+        </div>
       </div>
     </div>
 
@@ -181,18 +185,12 @@ const PROMPTS = [
           }
           <div class="field">
             <label for="delPw">Password</label>
-            <input
-              id="delPw"
-              name="delPw"
-              type="password"
-              autocomplete="current-password"
-              [(ngModel)]="deletePassword"
-            />
+            <input id="delPw" name="delPw" type="password" autocomplete="current-password" [(ngModel)]="deletePassword" />
           </div>
           <div class="buttons">
-            <button type="button" class="btn btn-ghost" (click)="closeDelete()" [disabled]="busy()">Cancel</button>
-            <button type="submit" class="btn btn-danger" [disabled]="busy() || !deletePassword">
-              {{ busy() ? 'Deleting…' : 'Delete forever' }}
+            <button type="button" class="btn btn-ghost" (click)="closeDelete()" [disabled]="deleting()">Cancel</button>
+            <button type="submit" class="btn btn-danger" [disabled]="deleting() || !deletePassword">
+              {{ deleting() ? 'Deleting…' : 'Delete forever' }}
             </button>
           </div>
         </form>
@@ -201,12 +199,69 @@ const PROMPTS = [
   `,
   styles: [
     `
-      .wide {
+      .stack {
         max-width: 640px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .card h2 {
+        margin: 0 0 12px;
       }
       .sub {
         color: var(--navy-600);
-        margin: 0 0 20px;
+        margin: 0 0 16px;
+      }
+      .sub.center {
+        margin: 0;
+      }
+      .checklist {
+        list-style: none;
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        padding: 0;
+        margin: 0;
+        flex-wrap: wrap;
+      }
+      .checklist li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px 6px 8px;
+        border-radius: 999px;
+        background: rgba(159, 208, 255, 0.15);
+        color: var(--sky-100);
+        font-size: 0.9rem;
+      }
+      .checklist li span {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--navy-700);
+        font-weight: 700;
+        font-size: 0.8rem;
+      }
+      .checklist li.done span {
+        background: var(--sky-300);
+        color: var(--navy-900);
+      }
+      .live {
+        text-align: center;
+        margin: 0;
+        color: var(--sky-100);
+      }
+      .live a {
+        color: var(--sky-300);
+        font-weight: 600;
+      }
+      .ok {
+        color: #1d7a46;
+        font-weight: 600;
+        margin: 0 0 12px;
       }
       .current {
         font-weight: 600;
@@ -221,12 +276,14 @@ const PROMPTS = [
         text-align: center;
         font-size: 0.85rem;
         color: var(--navy-600);
-        margin: 10px 0 0;
+        margin: 10px 0 14px;
+      }
+      .card .btn-block {
+        margin-top: 16px;
       }
       .buttons {
         display: flex;
         gap: 12px;
-        justify-content: space-between;
         margin-top: 18px;
       }
       .buttons .btn {
@@ -245,16 +302,29 @@ export class OnboardingComponent implements OnInit {
   private router = inject(Router);
 
   readonly prompts = PROMPTS;
-  readonly step = signal<1 | 2 | 3>(1);
-  readonly busy = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly editing = signal(false);
+  readonly myId = signal('');
+  readonly complete = signal(false);
+  readonly locked = signal(false);
+  readonly detailsDone = signal(false);
   readonly hasPhoto = signal(false);
   readonly hasVoice = signal(false);
   readonly voiceSeconds = signal(0);
-  readonly myId = signal('');
+  readonly photoVersion = signal(0);
   readonly newPhoto = signal<Blob | null>(null);
   readonly newVoice = signal<RecordedVoice | null>(null);
+
+  readonly savingProfile = signal(false);
+  readonly savingPhoto = signal(false);
+  readonly savingVoice = signal(false);
+  readonly deleting = signal(false);
+
+  readonly profileError = signal<string | null>(null);
+  readonly profileOk = signal<string | null>(null);
+  readonly photoError = signal<string | null>(null);
+  readonly photoOk = signal<string | null>(null);
+  readonly voiceError = signal<string | null>(null);
+  readonly voiceOk = signal<string | null>(null);
+
   readonly locating = signal(false);
   readonly locationMsg = signal<string | null>(null);
   readonly showDelete = signal(false);
@@ -281,10 +351,7 @@ export class OnboardingComponent implements OnInit {
       return;
     }
     this.myId.set(me.id);
-    this.editing.set(me.profileComplete);
-    this.hasPhoto.set(me.hasPhoto);
-    this.hasVoice.set(me.hasVoice);
-    this.voiceSeconds.set(me.voiceDurationSeconds ?? 0);
+    this.applyMe(me);
     this.form = {
       firstName: me.firstName ?? '',
       birthDate: me.birthDate ?? '',
@@ -297,16 +364,30 @@ export class OnboardingComponent implements OnInit {
     };
   }
 
+  /** Refreshes the status flags from the server's view of the profile (does not touch the form). */
+  private applyMe(me: Me): void {
+    this.auth.me.set(me);
+    this.complete.set(me.profileComplete);
+    this.locked.set(!!me.birthDate && !!me.gender);
+    this.detailsDone.set(
+      !!(me.firstName && me.birthDate && me.gender && me.interestedIn && me.city && me.bio && me.promptAnswer),
+    );
+    this.hasPhoto.set(me.hasPhoto);
+    this.hasVoice.set(me.hasVoice);
+    this.voiceSeconds.set(me.voiceDurationSeconds ?? 0);
+  }
+
   saveProfile(): void {
-    this.error.set(null);
+    this.profileError.set(null);
+    this.profileOk.set(null);
     const f = this.form;
     if (!f.firstName.trim() || !f.birthDate || !f.gender || !f.interestedIn || !f.city.trim()
       || !f.bio.trim() || !f.promptAnswer.trim()) {
-      this.error.set('Please fill in every field so people can get to know you.');
+      this.profileError.set('Please fill in every field so people can get to know you.');
       return;
     }
     if (f.birthDate > this.maxBirthDate) {
-      this.error.set('You must be 18 or older to use Luvana.');
+      this.profileError.set('You must be 18 or older to use Luvana.');
       return;
     }
     const body: ProfileInput = {
@@ -319,76 +400,92 @@ export class OnboardingComponent implements OnInit {
       promptQuestion: f.promptQuestion,
       promptAnswer: f.promptAnswer.trim(),
     };
-    this.busy.set(true);
+    this.savingProfile.set(true);
     this.api.saveProfile(body).subscribe({
       next: (me) => {
-        this.busy.set(false);
-        this.auth.me.set(me);
-        this.step.set(2);
+        this.savingProfile.set(false);
+        this.applyMe(me);
+        this.profileOk.set(this.nextHint(me, 'Profile saved.'));
       },
       error: (e) => {
-        this.busy.set(false);
-        this.error.set(errorInfo(e).message);
+        this.savingProfile.set(false);
+        this.profileError.set(errorInfo(e).message);
       },
     });
   }
 
   onPhoto(blob: Blob | null): void {
     this.newPhoto.set(blob);
-    this.error.set(null);
+    this.photoError.set(null);
+    this.photoOk.set(null);
   }
 
   savePhoto(): void {
-    this.error.set(null);
     const photo = this.newPhoto();
     if (!photo) {
-      if (this.hasPhoto()) {
-        this.step.set(3);
-      }
       return;
     }
-    this.busy.set(true);
+    this.photoError.set(null);
+    this.photoOk.set(null);
+    this.savingPhoto.set(true);
     this.api.uploadPhoto(photo).subscribe({
       next: (me) => {
-        this.busy.set(false);
-        this.auth.me.set(me);
-        this.hasPhoto.set(true);
+        this.savingPhoto.set(false);
+        this.applyMe(me);
         this.newPhoto.set(null);
-        this.step.set(3);
+        this.photoVersion.update((v) => v + 1);
+        this.photoOk.set(this.nextHint(me, 'Photo saved.'));
       },
       error: (e) => {
-        this.busy.set(false);
-        this.error.set(errorInfo(e).message);
+        this.savingPhoto.set(false);
+        this.photoError.set(errorInfo(e).message);
       },
     });
   }
 
   onRecorded(v: RecordedVoice | null): void {
     this.newVoice.set(v);
-    this.error.set(null);
+    this.voiceError.set(null);
+    this.voiceOk.set(null);
   }
 
-  finish(): void {
-    this.error.set(null);
+  saveVoice(): void {
     const voice = this.newVoice();
     if (!voice) {
-      if (this.hasVoice()) {
-        this.router.navigateByUrl('/discover');
-      }
       return;
     }
-    this.busy.set(true);
+    this.voiceError.set(null);
+    this.voiceOk.set(null);
+    this.savingVoice.set(true);
     this.api.uploadVoice(voice.blob, voice.seconds).subscribe({
       next: (me) => {
-        this.busy.set(false);
-        this.auth.me.set(me);
-        this.router.navigateByUrl('/discover');
+        this.savingVoice.set(false);
+        this.applyMe(me);
+        this.newVoice.set(null);
+        this.voiceOk.set(this.nextHint(me, 'Voice note saved.'));
       },
       error: (e) => {
-        this.busy.set(false);
-        this.error.set(errorInfo(e).message);
+        this.savingVoice.set(false);
+        this.voiceError.set(errorInfo(e).message);
       },
     });
+  }
+
+  private nextHint(me: Me, saved: string): string {
+    if (me.profileComplete) {
+      return `${saved} Your profile is live!`;
+    }
+    const missing: string[] = [];
+    if (!(me.birthDate && me.gender && me.interestedIn && me.city && me.bio && me.promptAnswer)) {
+      missing.push('profile');
+    }
+    if (!me.hasPhoto) {
+      missing.push('photo');
+    }
+    if (!me.hasVoice) {
+      missing.push('voice note');
+    }
+    return missing.length ? `${saved} Still to do: ${missing.join(', ')}.` : saved;
   }
 
   useMyLocation(): void {
@@ -433,25 +530,25 @@ export class OnboardingComponent implements OnInit {
   }
 
   closeDelete(): void {
-    if (!this.busy()) {
+    if (!this.deleting()) {
       this.showDelete.set(false);
     }
   }
 
   confirmDelete(): void {
-    if (!this.deletePassword || this.busy()) {
+    if (!this.deletePassword || this.deleting()) {
       return;
     }
     this.deleteError.set(null);
-    this.busy.set(true);
+    this.deleting.set(true);
     this.api.deleteAccount(this.deletePassword).subscribe({
       next: () => {
-        this.busy.set(false);
+        this.deleting.set(false);
         this.showDelete.set(false);
         this.auth.logout();
       },
       error: (e) => {
-        this.busy.set(false);
+        this.deleting.set(false);
         this.deleteError.set(errorInfo(e).message);
       },
     });

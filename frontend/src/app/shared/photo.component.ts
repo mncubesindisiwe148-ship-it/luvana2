@@ -46,13 +46,15 @@ export class PhotoComponent implements OnChanges, OnDestroy {
   @Input() alt = 'Profile photo';
   @Input() round = false;
   @Input() ratio = '4 / 5';
+  /** Change this number to force the photo to reload (e.g. after uploading a new one). */
+  @Input() version = 0;
 
   private api = inject(ApiService);
   readonly url = signal<string | null>(null);
   private objectUrl: string | null = null;
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['userId'] && this.userId) {
+    if ((changes['userId'] || changes['version']) && this.userId) {
       this.release();
       const id = this.userId;
       this.api.photo(id).subscribe({
