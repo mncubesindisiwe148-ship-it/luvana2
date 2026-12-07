@@ -44,3 +44,6 @@ luvana:
     # Local development only: when no email provider is configured the code is
     # returned in the API response so you can sign up without any email setup.
     dev-return-code: ${DEV_RETURN_CODE:false}
+  face:
+    api-key: ${FACEPP_API_KEY:}
+    api-secret: ${FACEPP_API_SECRET:}

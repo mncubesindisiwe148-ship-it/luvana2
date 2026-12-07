@@ -11,6 +11,7 @@ import com.luvana.model.Message;
 import com.luvana.model.Swipe;
 import com.luvana.model.User;
 import com.luvana.repo.MessageRepository;
+import com.luvana.repo.PhotoRepository;
 import com.luvana.repo.SwipeRepository;
 import com.luvana.repo.UserRepository;
 import com.luvana.repo.VoiceNoteRepository;
@@ -34,14 +35,21 @@ public class SocialService {
     private final VoiceNoteRepository voices;
     private final SwipeRepository swipes;
     private final MessageRepository messages;
+    private final PhotoRepository photos;
 
     public SocialService(UserRepository users, VoiceNoteRepository voices,
-                         SwipeRepository swipes, MessageRepository messages) {
+                         SwipeRepository swipes, MessageRepository messages, PhotoRepository photos) {
         this.users = users;
         this.voices = voices;
         this.swipes = swipes;
         this.messages = messages;
+        this.photos = photos;
     }
+
+    /** Verified profiles are put in front of people this many times more often. */
+    private static final int VERIFIED_WEIGHT = 5;
+    private static final int DISCOVER_POOL = 80;
+    private static final int DISCOVER_PAGE = 20;
 
     @Transactional(readOnly = true)
     public List<CardResponse> discover(UUID meId) {
@@ -56,7 +64,25 @@ public class SocialService {
             case WOMAN -> List.of(Interest.WOMEN, Interest.EVERYONE);
             case NONBINARY -> List.of(Interest.EVERYONE);
         };
-        return users.discover(meId, genders, interests, PageRequest.of(0, 20)).stream().map(this::card).toList();
+        List<User> pool = users.discover(meId, genders, interests, PageRequest.of(0, DISCOVER_POOL));
+        return weightedPick(pool, DISCOVER_PAGE).stream().map(this::card).toList();
+    }
+
+    /**
+     * Picks {@code count} people at random, but a verified person is {@value #VERIFIED_WEIGHT} times as likely to be
+     * picked (and to be placed early) as an unverified one. Uses weighted sampling without replacement.
+     */
+    private static List<User> weightedPick(List<User> pool, int count) {
+        java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
+        Map<User, Double> keys = new HashMap<>();
+        for (User u : pool) {
+            double weight = u.isVerified() ? VERIFIED_WEIGHT : 1;
+            keys.put(u, Math.pow(rnd.nextDouble(), 1.0 / weight));
+        }
+        return pool.stream()
+                .sorted((a, b) -> Double.compare(keys.get(b), keys.get(a)))
+                .limit(count)
+                .toList();
     }
 
     /** Everyone who liked me and is still waiting for an answer. Liking them back creates the match. */
@@ -118,7 +144,8 @@ public class SocialService {
         }
         return users.matches(meId).stream()
                 .map(u -> new MatchResponse(u.getId(), u.getFirstName(),
-                        ProfileService.ageOf(u.getBirthDate()), u.getCity(), unread.getOrDefault(u.getId(), 0)))
+                        ProfileService.ageOf(u.getBirthDate()), u.getCity(), unread.getOrDefault(u.getId(), 0),
+                        u.isVerified()))
                 .toList();
     }
 
@@ -198,7 +225,8 @@ public class SocialService {
 
     private CardResponse card(User u) {
         return new CardResponse(u.getId(), u.getFirstName(), ProfileService.ageOf(u.getBirthDate()), u.getCity(),
-                u.getBio(), u.getPromptQuestion(), u.getPromptAnswer(), voices.findDuration(u.getId()).orElse(null));
+                u.getBio(), u.getPromptQuestion(), u.getPromptAnswer(), voices.findDuration(u.getId()).orElse(null),
+                photos.slots(u.getId()), u.isVerified());
     }
 
     private static MessageDto dto(Message m) {

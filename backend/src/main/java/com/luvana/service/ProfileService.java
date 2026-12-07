@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -30,6 +31,7 @@ public class ProfileService {
     private static final Set<String> AUDIO_TYPES = Set.of(
             "audio/webm", "audio/ogg", "audio/mp4", "audio/x-m4a", "audio/mpeg", "audio/aac");
 
+    private static final int MAX_PHOTOS = 4;
     private static final int MAX_PHOTO_BYTES = 2 * 1024 * 1024;
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
 
@@ -37,13 +39,15 @@ public class ProfileService {
     private final VoiceNoteRepository voices;
     private final PhotoRepository photos;
     private final PasswordEncoder encoder;
+    private final FaceVerificationService faces;
 
     public ProfileService(UserRepository users, VoiceNoteRepository voices, PhotoRepository photos,
-                          PasswordEncoder encoder) {
+                          PasswordEncoder encoder, FaceVerificationService faces) {
         this.users = users;
         this.voices = voices;
         this.photos = photos;
         this.encoder = encoder;
+        this.faces = faces;
     }
 
     public static int ageOf(LocalDate birthDate) {
@@ -57,9 +61,10 @@ public class ProfileService {
 
     public MeResponse toMe(User u) {
         Integer duration = voices.findDuration(u.getId()).orElse(null);
+        List<Integer> slots = photos.slots(u.getId());
         return new MeResponse(u.getId(), u.getEmail(), u.getFirstName(), u.getBirthDate(), u.getGender(),
                 u.getInterestedIn(), u.getCity(), u.getBio(), u.getPromptQuestion(), u.getPromptAnswer(),
-                duration != null, duration, photos.existsById(u.getId()), u.isProfileComplete());
+                duration != null, duration, !slots.isEmpty(), slots, u.isVerified(), u.isProfileComplete());
     }
 
     public MeResponse me(UUID id) {
@@ -135,7 +140,10 @@ public class ProfileService {
     }
 
     @Transactional
-    public MeResponse savePhoto(UUID id, MultipartFile file) {
+    public MeResponse savePhoto(UUID id, int slot, MultipartFile file) {
+        if (slot < 0 || slot >= MAX_PHOTOS) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_SLOT", "You can have up to " + MAX_PHOTOS + " photos.");
+        }
         if (file == null || file.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "NO_PHOTO", "Please choose a photo first.");
         }
@@ -158,8 +166,14 @@ public class ProfileService {
         }
 
         User u = load(id);
-        Photo p = photos.findById(id).orElseGet(Photo::new);
+        // Changing the main photo (the lowest slot) cancels verification: the badge belongs to that picture.
+        List<Integer> existing = photos.slots(id);
+        if (existing.isEmpty() || slot <= existing.get(0)) {
+            u.setVerified(false);
+        }
+        Photo p = photos.findByUserIdAndSlot(id, slot).orElseGet(Photo::new);
         p.setUserId(id);
+        p.setSlot(slot);
         p.setContentType(type);
         p.setData(bytes);
         p.setUpdatedAt(Instant.now());
@@ -169,11 +183,9 @@ public class ProfileService {
         return toMe(users.save(u));
     }
 
-    /** A photo is visible to its owner and to anyone once the owner's profile is live. */
+    /** A photo is visible to its owner and to anyone once the owner's profile is live. A null slot = main photo. */
     @Transactional(readOnly = true)
-    public Photo photoFor(UUID requesterId, UUID ownerId) {
-        Photo p = photos.findById(ownerId).orElseThrow(() ->
-                new ApiException(HttpStatus.NOT_FOUND, "NO_PHOTO", "Photo not found."));
+    public Photo photoFor(UUID requesterId, UUID ownerId, Integer slot) {
         if (!requesterId.equals(ownerId)) {
             User owner = users.findById(ownerId).orElseThrow(() ->
                     new ApiException(HttpStatus.NOT_FOUND, "NO_PHOTO", "Photo not found."));
@@ -181,7 +193,69 @@ public class ProfileService {
                 throw new ApiException(HttpStatus.NOT_FOUND, "NO_PHOTO", "Photo not found.");
             }
         }
-        return p;
+        int wanted;
+        if (slot != null) {
+            wanted = slot;
+        } else {
+            List<Integer> slots = photos.slots(ownerId);
+            if (slots.isEmpty()) {
+                throw new ApiException(HttpStatus.NOT_FOUND, "NO_PHOTO", "Photo not found.");
+            }
+            wanted = slots.get(0);
+        }
+        return photos.findByUserIdAndSlot(ownerId, wanted).orElseThrow(() ->
+                new ApiException(HttpStatus.NOT_FOUND, "NO_PHOTO", "Photo not found."));
+    }
+
+    /** Removes one photo. At least one photo must always remain. */
+    @Transactional
+    public MeResponse deletePhoto(UUID id, int slot) {
+        User u = load(id);
+        List<Integer> existing = photos.slots(id);
+        if (!existing.contains(slot)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "NO_PHOTO", "That photo doesn't exist.");
+        }
+        if (existing.size() <= 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "LAST_PHOTO",
+                    "You need at least one photo. Add another before removing this one.");
+        }
+        if (slot == existing.get(0)) {
+            u.setVerified(false); // the main photo is changing
+        }
+        photos.deleteSlot(id, slot);
+        photos.flush();
+        refreshComplete(u);
+        return toMe(users.save(u));
+    }
+
+    /** Compares a live selfie with the main photo; on a match the profile gets the verified badge. */
+    @Transactional
+    public MeResponse verifyFace(UUID id, MultipartFile selfie) {
+        if (selfie == null || selfie.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "NO_PHOTO", "Please take a selfie first.");
+        }
+        if (selfie.getSize() > MAX_PHOTO_BYTES) {
+            throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "PHOTO_TOO_LARGE", "That selfie is too large.");
+        }
+        byte[] selfieBytes;
+        try {
+            selfieBytes = selfie.getBytes();
+        } catch (IOException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "NO_PHOTO", "We couldn't read that selfie.");
+        }
+        if (!looksLikeImage(baseType(selfie.getContentType()), selfieBytes)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_PHOTO", "That doesn't look like a valid selfie.");
+        }
+        User u = load(id);
+        List<Integer> slots = photos.slots(id);
+        if (slots.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "NO_PHOTO", "Add a profile photo first.");
+        }
+        Photo main = photos.findByUserIdAndSlot(id, slots.get(0)).orElseThrow(() ->
+                new ApiException(HttpStatus.BAD_REQUEST, "NO_PHOTO", "Add a profile photo first."));
+        faces.requireMatch(id, main.getData(), selfieBytes);
+        u.setVerified(true);
+        return toMe(users.save(u));
     }
 
     /** The voice note is visible to its owner and to anyone once the owner's profile is live. */
@@ -218,7 +292,7 @@ public class ProfileService {
         boolean fields = notBlank(u.getFirstName()) && u.getBirthDate() != null && u.getGender() != null
                 && u.getInterestedIn() != null && notBlank(u.getCity()) && notBlank(u.getBio())
                 && notBlank(u.getPromptQuestion()) && notBlank(u.getPromptAnswer());
-        u.setProfileComplete(fields && photos.existsById(u.getId()) && voices.existsById(u.getId()));
+        u.setProfileComplete(fields && photos.existsByUserId(u.getId()) && voices.existsById(u.getId()));
     }
 
     private static boolean notBlank(String s) {

@@ -6,17 +6,18 @@ import { ApiService, ChatMessage } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { errorInfo } from '../core/errors';
 import { NotificationsService } from '../core/notifications.service';
+import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 
 @Component({
   selector: 'app-chat',
   standalone: true,
-  imports: [FormsModule, RouterLink, DatePipe],
+  imports: [FormsModule, RouterLink, DatePipe, VerifiedBadgeComponent],
   template: `
     <div class="container page">
       <section class="chat">
         <div class="chat-head">
           <a routerLink="/matches" aria-label="Back to matches">‹</a>
-          <h2>{{ name() }}</h2>
+          <h2>{{ name() }}@if (theirVerified()) {<app-verified-badge [size]="20" />}</h2>
           <button type="button" class="more" (click)="showRemove.set(true)" aria-label="Remove match">Remove</button>
         </div>
 
@@ -113,6 +114,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   readonly messages = signal<ChatMessage[]>([]);
   readonly name = signal('');
+  readonly theirVerified = signal(false);
   readonly myId = signal('');
   readonly loading = signal(true);
   readonly sending = signal(false);
@@ -140,6 +142,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
           return;
         }
         this.name.set(match.firstName);
+        this.theirVerified.set(match.verified);
         this.refresh();
         // Simple polling keeps this working on any free host without WebSocket support.
         this.timer = setInterval(() => this.refresh(), 4000);

@@ -50,13 +50,25 @@ public class ProfileController {
     }
 
     @PostMapping(value = "/api/me/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public MeResponse uploadPhoto(@AuthenticationPrincipal UUID userId, @RequestParam("file") MultipartFile file) {
-        return profiles.savePhoto(userId, file);
+    public MeResponse uploadPhoto(@AuthenticationPrincipal UUID userId, @RequestParam("file") MultipartFile file,
+                                  @RequestParam(value = "slot", defaultValue = "0") int slot) {
+        return profiles.savePhoto(userId, slot, file);
+    }
+
+    @PostMapping("/api/me/photo/{slot}/delete")
+    public MeResponse deletePhoto(@AuthenticationPrincipal UUID userId, @PathVariable int slot) {
+        return profiles.deletePhoto(userId, slot);
+    }
+
+    @PostMapping(value = "/api/me/verify", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public MeResponse verify(@AuthenticationPrincipal UUID userId, @RequestParam("file") MultipartFile file) {
+        return profiles.verifyFace(userId, file);
     }
 
     @GetMapping("/api/photo/{ownerId}")
-    public ResponseEntity<byte[]> photo(@AuthenticationPrincipal UUID userId, @PathVariable UUID ownerId) {
-        Photo p = profiles.photoFor(userId, ownerId);
+    public ResponseEntity<byte[]> photo(@AuthenticationPrincipal UUID userId, @PathVariable UUID ownerId,
+                                        @RequestParam(value = "slot", required = false) Integer slot) {
+        Photo p = profiles.photoFor(userId, ownerId, slot);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(p.getContentType()))
                 .cacheControl(userId.equals(ownerId)

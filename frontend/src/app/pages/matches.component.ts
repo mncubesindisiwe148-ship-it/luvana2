@@ -4,11 +4,12 @@ import { ApiService, MatchItem } from '../core/api.service';
 import { errorInfo } from '../core/errors';
 import { NotificationsService } from '../core/notifications.service';
 import { PhotoComponent } from '../shared/photo.component';
+import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 
 @Component({
   selector: 'app-matches',
   standalone: true,
-  imports: [RouterLink, PhotoComponent],
+  imports: [RouterLink, PhotoComponent, VerifiedBadgeComponent],
   styles: [
     `
       .hint {
@@ -83,7 +84,7 @@ import { PhotoComponent } from '../shared/photo.component';
                 <app-photo [userId]="m.id" [initial]="m.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + m.firstName" [round]="true" ratio="1 / 1" />
               </div>
               <div class="grow">
-                <strong>{{ m.firstName }}, {{ m.age }}</strong>
+                <strong>{{ m.firstName }}, {{ m.age }}@if (m.verified) {<app-verified-badge [size]="18" />}</strong>
                 <span>{{ m.city }}</span>
               </div>
               @if (m.unread > 0) {

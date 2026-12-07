@@ -3,13 +3,14 @@ import { RouterLink } from '@angular/router';
 import { ApiService, Card, SwipeResult } from '../core/api.service';
 import { errorInfo } from '../core/errors';
 import { NotificationsService } from '../core/notifications.service';
-import { PhotoComponent } from '../shared/photo.component';
+import { PhotoGalleryComponent } from '../shared/photo-gallery.component';
+import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 import { VoicePlayerComponent } from '../shared/voice-player.component';
 
 @Component({
   selector: 'app-likes',
   standalone: true,
-  imports: [RouterLink, PhotoComponent, VoicePlayerComponent],
+  imports: [RouterLink, PhotoGalleryComponent, VerifiedBadgeComponent, VoicePlayerComponent],
   template: `
     <div class="container page">
       <h1 class="center">💙 Likes</h1>
@@ -30,15 +31,16 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
       } @else {
         @for (c of cards(); track c.id) {
           <article class="profile-card like-card">
-            <app-photo
+            <app-photo-gallery
               class="pc-photo"
               [userId]="c.id"
+              [slots]="c.photoSlots"
               [initial]="c.firstName.charAt(0).toUpperCase()"
               [alt]="'Photo of ' + c.firstName"
               ratio="1 / 1"
             />
             <div class="pc-head">
-              <h2>{{ c.firstName }}, {{ c.age }}</h2>
+              <h2>{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
               <span>{{ c.city }}</span>
             </div>
             <app-voice-player [userId]="c.id" [seconds]="c.voiceDurationSeconds" />

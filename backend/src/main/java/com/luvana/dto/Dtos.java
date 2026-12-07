@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public final class Dtos {
@@ -50,7 +51,8 @@ public final class Dtos {
     public record MeResponse(
             UUID id, String email, String firstName, LocalDate birthDate, Gender gender, Interest interestedIn,
             String city, String bio, String promptQuestion, String promptAnswer,
-            boolean hasVoice, Integer voiceDurationSeconds, boolean hasPhoto, boolean profileComplete) {
+            boolean hasVoice, Integer voiceDurationSeconds, boolean hasPhoto, List<Integer> photoSlots,
+            boolean verified, boolean profileComplete) {
     }
 
     public record AuthResponse(String token, MeResponse me) {
@@ -69,7 +71,8 @@ public final class Dtos {
 
     public record CardResponse(
             UUID id, String firstName, int age, String city, String bio,
-            String promptQuestion, String promptAnswer, Integer voiceDurationSeconds) {
+            String promptQuestion, String promptAnswer, Integer voiceDurationSeconds,
+            List<Integer> photoSlots, boolean verified) {
     }
 
     public record SwipeRequest(boolean liked) {
@@ -78,7 +81,7 @@ public final class Dtos {
     public record SwipeResponse(boolean matched, UUID userId, String firstName) {
     }
 
-    public record MatchResponse(UUID id, String firstName, int age, String city, int unread) {
+    public record MatchResponse(UUID id, String firstName, int age, String city, int unread, boolean verified) {
     }
 
     public record NotificationsResponse(int likes, int matches) {

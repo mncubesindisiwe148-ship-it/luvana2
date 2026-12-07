@@ -19,6 +19,8 @@ export interface Me {
   hasVoice: boolean;
   voiceDurationSeconds: number | null;
   hasPhoto: boolean;
+  photoSlots: number[];
+  verified: boolean;
   profileComplete: boolean;
 }
 
@@ -47,6 +49,8 @@ export interface Card {
   promptQuestion: string;
   promptAnswer: string;
   voiceDurationSeconds: number | null;
+  photoSlots: number[];
+  verified: boolean;
 }
 
 export interface SwipeResult {
@@ -61,6 +65,7 @@ export interface MatchItem {
   age: number;
   city: string;
   unread: number;
+  verified: boolean;
 }
 
 export interface Notifications {
@@ -110,15 +115,33 @@ export class ApiService {
     return this.http.post<Me>('/api/me/voice', form);
   }
 
-  uploadPhoto(blob: Blob): Observable<Me> {
+  uploadPhoto(blob: Blob, slot = 0): Observable<Me> {
     const form = new FormData();
     form.append('file', blob, 'photo.jpg');
-    return this.http.post<Me>('/api/me/photo', form);
+    return this.http.post<Me>(`/api/me/photo?slot=${slot}`, form);
+  }
+
+  deletePhoto(slot: number): Observable<Me> {
+    return this.http.post<Me>(`/api/me/photo/${slot}/delete`, {});
+  }
+
+  /** Sends a live selfie; the server compares it with the main photo and sets the verified badge. */
+  verifyFace(blob: Blob): Observable<Me> {
+    const form = new FormData();
+    form.append('file', blob, 'selfie.jpg');
+    return this.http.post<Me>('/api/me/verify', form);
   }
 
   /** A non-zero version adds ?v= so the browser fetches the new picture instead of its cached copy. */
-  photo(userId: string, version = 0): Observable<Blob> {
-    const q = version ? `?v=${version}` : '';
+  photo(userId: string, version = 0, slot?: number): Observable<Blob> {
+    const params: string[] = [];
+    if (slot !== undefined && slot !== null) {
+      params.push(`slot=${slot}`);
+    }
+    if (version) {
+      params.push(`v=${version}`);
+    }
+    const q = params.length ? `?${params.join('&')}` : '';
     return this.http.get(`/api/photo/${userId}${q}`, { responseType: 'blob' });
   }
 

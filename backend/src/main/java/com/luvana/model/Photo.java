@@ -3,6 +3,7 @@ package com.luvana.model;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.IdClass;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
@@ -11,10 +12,14 @@ import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "photos")
+@IdClass(PhotoId.class)
 public class Photo {
 
     @Id
     private UUID userId;
+
+    @Id
+    private int slot;
 
     @Column(nullable = false)
     private String contentType;
@@ -32,6 +37,14 @@ public class Photo {
 
     public void setUserId(UUID userId) {
         this.userId = userId;
+    }
+
+    public int getSlot() {
+        return slot;
+    }
+
+    public void setSlot(int slot) {
+        this.slot = slot;
     }
 
     public String getContentType() {

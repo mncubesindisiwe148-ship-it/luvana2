@@ -55,6 +55,9 @@ public class User {
     private boolean profileComplete;
 
     @Column(nullable = false)
+    private boolean verified;
+
+    @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
     @Column(nullable = false)
@@ -221,5 +224,13 @@ public class User {
 
     public void setMatchesSeenAt(Instant matchesSeenAt) {
         this.matchesSeenAt = matchesSeenAt;
+    }
+
+    public boolean isVerified() {
+        return verified;
+    }
+
+    public void setVerified(boolean verified) {
+        this.verified = verified;
     }
 }

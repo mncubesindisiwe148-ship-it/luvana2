@@ -2,13 +2,14 @@ import { Component, HostListener, OnInit, computed, inject, signal } from '@angu
 import { Router, RouterLink } from '@angular/router';
 import { ApiService, Card, SwipeResult } from '../core/api.service';
 import { errorInfo } from '../core/errors';
-import { PhotoComponent } from '../shared/photo.component';
+import { PhotoGalleryComponent } from '../shared/photo-gallery.component';
+import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 import { VoicePlayerComponent } from '../shared/voice-player.component';
 
 @Component({
   selector: 'app-discover',
   standalone: true,
-  imports: [RouterLink, VoicePlayerComponent, PhotoComponent],
+  imports: [RouterLink, VoicePlayerComponent, PhotoGalleryComponent, VerifiedBadgeComponent],
   styles: [
     `
       .swipe-hint {
@@ -80,9 +81,9 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
         >
           <span class="stamp like-stamp" [style.opacity]="likeOpacity()">LIKE</span>
           <span class="stamp nope-stamp" [style.opacity]="nopeOpacity()">PASS</span>
-          <app-photo class="pc-photo" [userId]="c.id" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="4 / 5" />
+          <app-photo-gallery class="pc-photo" [userId]="c.id" [slots]="c.photoSlots" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="4 / 5" />
           <div class="pc-head">
-            <h2>{{ c.firstName }}, {{ c.age }}</h2>
+            <h2>{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
             <span>{{ c.city }}</span>
           </div>
           <app-voice-player [userId]="c.id" [seconds]="c.voiceDurationSeconds" />

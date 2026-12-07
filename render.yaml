@@ -20,6 +20,10 @@ services:
         sync: false
       - key: MAIL_FROM_NAME
         value: Luvana
+      - key: FACEPP_API_KEY        # Face++ free key, for the face-scan "verified" badge
+        sync: false
+      - key: FACEPP_API_SECRET     # Face++ free secret
+        sync: false
       - key: DEV_RETURN_CODE       # must stay false in production
         value: "false"
       - key: DB_POOL_SIZE
