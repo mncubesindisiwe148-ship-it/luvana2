@@ -269,7 +269,7 @@ const PROMPTS = [
         <div class="panel modal preview" (click)="$event.stopPropagation()">
           <p class="pv-tag">This is how others see you</p>
           @if (photoSlots().length > 0) {
-            <app-photo-gallery [userId]="myId()" [slots]="photoSlots()" [initial]="(displayName() || '?').charAt(0).toUpperCase()" alt="Your photo" ratio="16 / 10" />
+            <app-photo-gallery [userId]="myId()" [slots]="photoSlots()" [initial]="(displayName() || '?').charAt(0).toUpperCase()" alt="Your photo" ratio="16 / 10" fit="contain" />
           }
           <h2 class="pv-name">
             {{ displayName() }}@if (age() !== null) {, {{ age() }}}

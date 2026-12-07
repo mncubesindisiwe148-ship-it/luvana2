@@ -8,7 +8,7 @@ import { ApiService } from '../core/api.service';
   template: `
     <div class="photo" [class.round]="round" [style.aspect-ratio]="ratio">
       @if (url(); as src) {
-        <img [src]="src" [alt]="alt" />
+        <img [src]="src" [alt]="alt" [style.object-fit]="fit" />
       } @else {
         <span class="ph">{{ initial }}</span>
       }
@@ -24,11 +24,14 @@ import { ApiService } from '../core/api.service';
         overflow: hidden;
         display: grid;
         place-items: center;
+        position: relative;
       }
       .photo.round {
         border-radius: 50%;
       }
       img {
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
@@ -46,6 +49,8 @@ export class PhotoComponent implements OnChanges, OnDestroy {
   @Input() alt = 'Profile photo';
   @Input() round = false;
   @Input() ratio = '4 / 5';
+  /** 'cover' fills the box (crops the edges); 'contain' shows the whole picture inside the box. */
+  @Input() fit: 'cover' | 'contain' = 'cover';
   /** Change this number to force the photo to reload (e.g. after uploading a new one). */
   @Input() version = 0;
   /** Which of the person's photos to show. Leave out for their main photo. */
