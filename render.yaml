@@ -1,0 +1,26 @@
+# Render Blueprint: deploys Luvana as a single free Docker web service.
+# The database lives on Neon (free Postgres, no expiry) and email goes out through Brevo (free API).
+services:
+  - type: web
+    name: luvana
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL          # Neon connection string (direct, not pooled)
+        sync: false
+      - key: JWT_SECRET            # generated once by Render
+        generateValue: true
+      - key: BREVO_API_KEY         # Brevo API key (v3)
+        sync: false
+      - key: MAIL_FROM_EMAIL       # a sender address verified in Brevo
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: Luvana
+      - key: DEV_RETURN_CODE       # must stay false in production
+        value: "false"
+      - key: DB_POOL_SIZE
+        value: "4"
