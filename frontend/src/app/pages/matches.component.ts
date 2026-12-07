@@ -142,7 +142,8 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
             <p class="muted-dark">Loading profile…</p>
           } @else if (profileError()) {
             <p class="error" role="alert">{{ profileError() }}</p>
-          } @else if (profile(); as c) {
+          } @else {
+          @if (profile(); as c) {
             <app-photo-gallery [userId]="c.id" [slots]="c.photoSlots" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="4 / 5" />
             <h2 class="pm-name">{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
             <p class="pm-city">{{ c.city }}</p>
@@ -152,6 +153,7 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
               <p>{{ c.promptAnswer }}</p>
             </div>
             <p class="bio">{{ c.bio }}</p>
+          }
           }
           <div class="cta">
             @if (profile(); as c) {
