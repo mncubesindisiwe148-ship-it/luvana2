@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -35,11 +36,14 @@ public class ProfileService {
     private final UserRepository users;
     private final VoiceNoteRepository voices;
     private final PhotoRepository photos;
+    private final PasswordEncoder encoder;
 
-    public ProfileService(UserRepository users, VoiceNoteRepository voices, PhotoRepository photos) {
+    public ProfileService(UserRepository users, VoiceNoteRepository voices, PhotoRepository photos,
+                          PasswordEncoder encoder) {
         this.users = users;
         this.voices = voices;
         this.photos = photos;
+        this.encoder = encoder;
     }
 
     public static int ageOf(LocalDate birthDate) {
@@ -188,9 +192,18 @@ public class ProfileService {
         return v;
     }
 
+    /**
+     * Permanently deletes the account after re-checking the password. Photo, voice note, likes and messages
+     * are removed by the database (ON DELETE CASCADE).
+     */
     @Transactional
-    public void deleteAccount(UUID id) {
-        users.deleteById(id); // voice notes, swipes and messages are removed by ON DELETE CASCADE
+    public void deleteAccount(UUID id, String password) {
+        User u = load(id);
+        if (password == null || !encoder.matches(password, u.getPasswordHash())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_PASSWORD", "That password isn't right.");
+        }
+        users.delete(u);
+        users.flush(); // surface any database problem now, inside this request
     }
 
     /** A profile goes live only when every field is filled in AND a photo and a voice note exist. */

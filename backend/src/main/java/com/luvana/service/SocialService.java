@@ -3,6 +3,7 @@ package com.luvana.service;
 import com.luvana.dto.Dtos.CardResponse;
 import com.luvana.dto.Dtos.MatchResponse;
 import com.luvana.dto.Dtos.MessageDto;
+import com.luvana.dto.Dtos.NotificationsResponse;
 import com.luvana.dto.Dtos.SwipeResponse;
 import com.luvana.model.Gender;
 import com.luvana.model.Interest;
@@ -13,10 +14,14 @@ import com.luvana.repo.MessageRepository;
 import com.luvana.repo.SwipeRepository;
 import com.luvana.repo.UserRepository;
 import com.luvana.repo.VoiceNoteRepository;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -54,6 +59,23 @@ public class SocialService {
         return users.discover(meId, genders, interests, PageRequest.of(0, 20)).stream().map(this::card).toList();
     }
 
+    /** Everyone who liked me and is still waiting for an answer. Liking them back creates the match. */
+    @Transactional(readOnly = true)
+    public List<CardResponse> likesReceived(UUID meId) {
+        requireComplete(meId);
+        List<Swipe> pending = swipes.pendingLikes(meId, PageRequest.of(0, 50));
+        Map<UUID, User> byId = users.findAllById(pending.stream().map(Swipe::getFromUserId).toList()).stream()
+                .collect(Collectors.toMap(User::getId, u -> u));
+        List<CardResponse> out = new ArrayList<>();
+        for (Swipe s : pending) {
+            User u = byId.get(s.getFromUserId());
+            if (u != null && u.isProfileComplete()) {
+                out.add(card(u));
+            }
+        }
+        return out;
+    }
+
     @Transactional
     public SwipeResponse swipe(UUID meId, UUID targetId, boolean liked) {
         if (meId.equals(targetId)) {
@@ -76,15 +98,21 @@ public class SocialService {
 
     @Transactional(readOnly = true)
     public List<MatchResponse> matches(UUID meId) {
+        Map<UUID, Integer> unread = new HashMap<>();
+        for (Object[] row : messages.unreadBySender(meId)) {
+            unread.put((UUID) row[0], ((Number) row[1]).intValue());
+        }
         return users.matches(meId).stream()
                 .map(u -> new MatchResponse(u.getId(), u.getFirstName(),
-                        ProfileService.ageOf(u.getBirthDate()), u.getCity()))
+                        ProfileService.ageOf(u.getBirthDate()), u.getCity(), unread.getOrDefault(u.getId(), 0)))
                 .toList();
     }
 
-    @Transactional(readOnly = true)
+    /** Opening a conversation marks the other person's messages as read. */
+    @Transactional
     public List<MessageDto> conversation(UUID meId, UUID otherId) {
         requireMatch(meId, otherId);
+        messages.markRead(meId, otherId, Instant.now());
         List<Message> latest = new ArrayList<>(messages.conversation(meId, otherId, PageRequest.of(0, 200)));
         Collections.reverse(latest);
         return latest.stream().map(SocialService::dto).toList();
@@ -93,11 +121,40 @@ public class SocialService {
     @Transactional
     public MessageDto send(UUID meId, UUID otherId, String body) {
         requireMatch(meId, otherId);
+        String text = body == null ? "" : body.trim();
+        if (text.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "EMPTY_MESSAGE", "Message can't be empty.");
+        }
         Message m = new Message();
         m.setSenderId(meId);
         m.setRecipientId(otherId);
-        m.setBody(body.trim());
-        return dto(messages.save(m));
+        m.setBody(text);
+        return dto(messages.saveAndFlush(m));
+    }
+
+    /** Numbers for the +n badges: new likes, and new matches plus unread messages. */
+    @Transactional(readOnly = true)
+    public NotificationsResponse notifications(UUID meId) {
+        User me = load(meId);
+        if (!me.isProfileComplete()) {
+            return new NotificationsResponse(0, 0);
+        }
+        int likes = (int) swipes.countNewLikes(meId, me.getLikesSeenAt());
+        int newMatches = (int) swipes.countNewMatches(meId, me.getMatchesSeenAt());
+        int unread = (int) messages.countByRecipientIdAndReadAtIsNull(meId);
+        return new NotificationsResponse(likes, newMatches + unread);
+    }
+
+    /** Called when the user opens the Likes or Matches tab, so its badge clears. */
+    @Transactional
+    public void markSeen(UUID meId, String tab) {
+        User me = load(meId);
+        switch (tab) {
+            case "likes" -> me.setLikesSeenAt(Instant.now());
+            case "matches" -> me.setMatchesSeenAt(Instant.now());
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_TAB", "Unknown tab.");
+        }
+        users.save(me);
     }
 
     private boolean isMatched(UUID a, UUID b) {
@@ -111,9 +168,13 @@ public class SocialService {
         }
     }
 
-    private User requireComplete(UUID id) {
-        User u = users.findById(id).orElseThrow(() ->
+    private User load(UUID id) {
+        return users.findById(id).orElseThrow(() ->
                 new ApiException(HttpStatus.UNAUTHORIZED, "NO_USER", "Please sign in again."));
+    }
+
+    private User requireComplete(UUID id) {
+        User u = load(id);
         if (!u.isProfileComplete()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "PROFILE_INCOMPLETE",
                     "Finish your profile and record your voice note first.");

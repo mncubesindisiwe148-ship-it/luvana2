@@ -78,7 +78,16 @@ public final class Dtos {
     public record SwipeResponse(boolean matched, UUID userId, String firstName) {
     }
 
-    public record MatchResponse(UUID id, String firstName, int age, String city) {
+    public record MatchResponse(UUID id, String firstName, int age, String city, int unread) {
+    }
+
+    public record NotificationsResponse(int likes, int matches) {
+    }
+
+    public record DeleteAccountRequest(@NotBlank(message = "Enter your password to confirm") String password) {
+    }
+
+    public record LocationResponse(String city) {
     }
 
     public record SendMessageRequest(

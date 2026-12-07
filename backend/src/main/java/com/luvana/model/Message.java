@@ -29,6 +29,8 @@ public class Message {
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
+    private Instant readAt;
+
     public UUID getId() {
         return id;
     }
@@ -67,5 +69,13 @@ public class Message {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Instant getReadAt() {
+        return readAt;
+    }
+
+    public void setReadAt(Instant readAt) {
+        this.readAt = readAt;
     }
 }

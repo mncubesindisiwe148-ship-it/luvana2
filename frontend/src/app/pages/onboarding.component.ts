@@ -74,7 +74,15 @@ const PROMPTS = [
             </div>
             <div class="field">
               <label for="city">City</label>
-              <input id="city" name="city" [(ngModel)]="form.city" maxlength="80" />
+              <div class="city-row">
+                <input id="city" name="city" [(ngModel)]="form.city" maxlength="80" />
+                <button type="button" class="btn btn-ghost small" (click)="useMyLocation()" [disabled]="locating()">
+                  {{ locating() ? 'Finding…' : '📍 Use my location' }}
+                </button>
+              </div>
+              @if (locationMsg()) {
+                <span class="hint">{{ locationMsg() }}</span>
+              }
             </div>
             <div class="field">
               <label for="bio">About me</label>
@@ -150,15 +158,46 @@ const PROMPTS = [
           </div>
         }
 
-        @if (editing() && step() === 1) {
+        @if (step() === 1) {
           <div class="danger-zone">
-            <button type="button" class="btn btn-danger small" (click)="deleteAccount()" [disabled]="busy()">
+            <button type="button" class="btn btn-danger small" (click)="openDelete()" [disabled]="busy()">
               Delete my account
             </button>
           </div>
         }
       </div>
     </div>
+
+    @if (showDelete()) {
+      <div class="overlay" role="dialog" aria-modal="true" aria-label="Delete account">
+        <form class="panel modal" (ngSubmit)="confirmDelete()" novalidate>
+          <h2>Delete your account?</h2>
+          <p>
+            This permanently removes your profile, photo, voice note, matches and messages. Enter your password to
+            confirm.
+          </p>
+          @if (deleteError()) {
+            <p class="error" role="alert">{{ deleteError() }}</p>
+          }
+          <div class="field">
+            <label for="delPw">Password</label>
+            <input
+              id="delPw"
+              name="delPw"
+              type="password"
+              autocomplete="current-password"
+              [(ngModel)]="deletePassword"
+            />
+          </div>
+          <div class="buttons">
+            <button type="button" class="btn btn-ghost" (click)="closeDelete()" [disabled]="busy()">Cancel</button>
+            <button type="submit" class="btn btn-danger" [disabled]="busy() || !deletePassword">
+              {{ busy() ? 'Deleting…' : 'Delete forever' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    }
   `,
   styles: [
     `
@@ -216,6 +255,11 @@ export class OnboardingComponent implements OnInit {
   readonly myId = signal('');
   readonly newPhoto = signal<Blob | null>(null);
   readonly newVoice = signal<RecordedVoice | null>(null);
+  readonly locating = signal(false);
+  readonly locationMsg = signal<string | null>(null);
+  readonly showDelete = signal(false);
+  readonly deleteError = signal<string | null>(null);
+  deletePassword = '';
 
   maxBirthDate = this.dateYearsAgo(18);
 
@@ -347,19 +391,68 @@ export class OnboardingComponent implements OnInit {
     });
   }
 
-  deleteAccount(): void {
-    if (!confirm('Delete your Luvana account? This removes your profile, photo, voice note, matches and messages for good.')) {
+  useMyLocation(): void {
+    this.locationMsg.set(null);
+    if (!('geolocation' in navigator)) {
+      this.locationMsg.set('Your browser cannot share location. Please type your city.');
       return;
     }
+    this.locating.set(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        this.api.reverseGeocode(pos.coords.latitude, pos.coords.longitude).subscribe({
+          next: (r) => {
+            this.locating.set(false);
+            this.form.city = r.city;
+            this.locationMsg.set('Location found. You can edit the city name if you like.');
+          },
+          error: (e) => {
+            this.locating.set(false);
+            this.locationMsg.set(errorInfo(e).message);
+          },
+        });
+      },
+      (err) => {
+        this.locating.set(false);
+        this.locationMsg.set(
+          err.code === 1
+            ? 'Location permission was denied. Allow it in your browser settings, or type your city.'
+            : err.code === 3
+              ? 'Finding your location took too long. Try again or type your city.'
+              : 'Could not get your location. Please type your city.',
+        );
+      },
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
+    );
+  }
+
+  openDelete(): void {
+    this.deletePassword = '';
+    this.deleteError.set(null);
+    this.showDelete.set(true);
+  }
+
+  closeDelete(): void {
+    if (!this.busy()) {
+      this.showDelete.set(false);
+    }
+  }
+
+  confirmDelete(): void {
+    if (!this.deletePassword || this.busy()) {
+      return;
+    }
+    this.deleteError.set(null);
     this.busy.set(true);
-    this.api.deleteAccount().subscribe({
+    this.api.deleteAccount(this.deletePassword).subscribe({
       next: () => {
         this.busy.set(false);
+        this.showDelete.set(false);
         this.auth.logout();
       },
       error: (e) => {
         this.busy.set(false);
-        this.error.set(errorInfo(e).message);
+        this.deleteError.set(errorInfo(e).message);
       },
     });
   }

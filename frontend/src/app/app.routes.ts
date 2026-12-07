@@ -38,6 +38,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/discover.component').then((m) => m.DiscoverComponent),
   },
   {
+    path: 'likes',
+    canActivate: [authGuard, completeGuard],
+    loadComponent: () => import('./pages/likes.component').then((m) => m.LikesComponent),
+  },
+  {
     path: 'matches',
     canActivate: [authGuard, completeGuard],
     loadComponent: () => import('./pages/matches.component').then((m) => m.MatchesComponent),

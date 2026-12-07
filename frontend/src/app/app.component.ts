@@ -1,6 +1,8 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { AuthService } from './core/auth.service';
+import { NotificationsService } from './core/notifications.service';
 import { LogoComponent } from './shared/logo.component';
 
 @Component({
@@ -15,7 +17,18 @@ import { LogoComponent } from './shared/logo.component';
           <nav class="links" aria-label="Main">
             @if (me.profileComplete) {
               <a routerLink="/discover" routerLinkActive="active">Discover</a>
-              <a routerLink="/matches" routerLinkActive="active">Matches</a>
+              <a routerLink="/likes" routerLinkActive="active">
+                Likes
+                @if (notif.likes() > 0) {
+                  <span class="badge">{{ badge(notif.likes()) }}</span>
+                }
+              </a>
+              <a routerLink="/matches" routerLinkActive="active">
+                Matches
+                @if (notif.matches() > 0) {
+                  <span class="badge">{{ badge(notif.matches()) }}</span>
+                }
+              </a>
             }
             <a routerLink="/profile" routerLinkActive="active">Profile</a>
             <button type="button" class="link-btn" (click)="auth.logout()">Log out</button>
@@ -23,31 +36,38 @@ import { LogoComponent } from './shared/logo.component';
         }
       </div>
     </header>
-    <main>
+    <main [class.no-tabbar]="chatMode()">
       <router-outlet />
     </main>
     <footer class="footer">Luvana · hear who you're falling for</footer>
 
     @if (auth.me(); as me) {
-      @if (me.profileComplete) {
+      @if (me.profileComplete && !chatMode()) {
         <nav class="tabbar" aria-label="Main">
           <a routerLink="/discover" routerLinkActive="active">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-              <path d="M12 21C6 16.4 3 13.6 3 10a4.5 4.5 0 0 1 8.2-2.5L12 8.8l.8-1.3A4.5 4.5 0 0 1 21 10c0 3.600-3 6.400-9 11z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-            </svg>
+            <span class="tab-icon" aria-hidden="true">🧭</span>
             <span>Discover</span>
           </a>
+          <a routerLink="/likes" routerLinkActive="active">
+            <span class="tab-icon" aria-hidden="true">
+              💙
+              @if (notif.likes() > 0) {
+                <span class="badge on-icon">{{ badge(notif.likes()) }}</span>
+              }
+            </span>
+            <span>Likes</span>
+          </a>
           <a routerLink="/matches" routerLinkActive="active">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-              <path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-            </svg>
+            <span class="tab-icon" aria-hidden="true">
+              💬
+              @if (notif.matches() > 0) {
+                <span class="badge on-icon">{{ badge(notif.matches()) }}</span>
+              }
+            </span>
             <span>Matches</span>
           </a>
           <a routerLink="/profile" routerLinkActive="active">
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-              <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8" />
-              <path d="M4 21c0-4 3.600-6 8-6s8 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
+            <span class="tab-icon" aria-hidden="true">👤</span>
             <span>Profile</span>
           </a>
         </nav>
@@ -55,12 +75,43 @@ import { LogoComponent } from './shared/logo.component';
     }
   `,
 })
-export class AppComponent implements OnInit {
+export class AppComponent implements OnInit, OnDestroy {
   auth = inject(AuthService);
+  notif = inject(NotificationsService);
+  private router = inject(Router);
+
+  readonly chatMode = signal(false);
+  private timer: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
+    this.chatMode.set(this.router.url.startsWith('/chat'));
+
+    this.router.events
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .subscribe((e) => {
+        this.chatMode.set(e.urlAfterRedirects.startsWith('/chat'));
+        this.notif.refresh();
+      });
+
     if (this.auth.hasToken()) {
-      this.auth.ensureMe();
+      this.auth.ensureMe().then(() => this.notif.refresh());
     }
+
+    // Check for new likes, matches and messages every 15 seconds while the app is open.
+    this.timer = setInterval(() => {
+      if (!document.hidden && this.auth.me()?.profileComplete) {
+        this.notif.refresh();
+      }
+    }, 15000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.timer) {
+      clearInterval(this.timer);
+    }
+  }
+
+  badge(n: number): string {
+    return n > 99 ? '+99' : `+${n}`;
   }
 }

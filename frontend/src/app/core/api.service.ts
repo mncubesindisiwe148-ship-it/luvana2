@@ -60,6 +60,12 @@ export interface MatchItem {
   firstName: string;
   age: number;
   city: string;
+  unread: number;
+}
+
+export interface Notifications {
+  likes: number;
+  matches: number;
 }
 
 export interface ChatMessage {
@@ -114,8 +120,26 @@ export class ApiService {
     return this.http.get(`/api/photo/${userId}`, { responseType: 'blob' });
   }
 
-  deleteAccount() {
-    return this.http.delete<void>('/api/me');
+  deleteAccount(password: string) {
+    return this.http.post<void>('/api/me/delete', { password });
+  }
+
+  reverseGeocode(lat: number, lon: number) {
+    return this.http.get<{ city: string }>('/api/location/reverse', {
+      params: { lat: String(lat), lon: String(lon) },
+    });
+  }
+
+  likes(): Observable<Card[]> {
+    return this.http.get<Card[]>('/api/likes');
+  }
+
+  notifications(): Observable<Notifications> {
+    return this.http.get<Notifications>('/api/notifications');
+  }
+
+  markSeen(tab: 'likes' | 'matches') {
+    return this.http.post<void>(`/api/seen/${tab}`, {});
   }
 
   voice(userId: string): Observable<Blob> {

@@ -3,6 +3,7 @@ package com.luvana.web;
 import com.luvana.dto.Dtos.CardResponse;
 import com.luvana.dto.Dtos.MatchResponse;
 import com.luvana.dto.Dtos.MessageDto;
+import com.luvana.dto.Dtos.NotificationsResponse;
 import com.luvana.dto.Dtos.SendMessageRequest;
 import com.luvana.dto.Dtos.SwipeRequest;
 import com.luvana.dto.Dtos.SwipeResponse;
@@ -10,6 +11,7 @@ import com.luvana.service.SocialService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,6 +31,22 @@ public class SocialController {
     @GetMapping("/api/discover")
     public List<CardResponse> discover(@AuthenticationPrincipal UUID userId) {
         return social.discover(userId);
+    }
+
+    @GetMapping("/api/likes")
+    public List<CardResponse> likes(@AuthenticationPrincipal UUID userId) {
+        return social.likesReceived(userId);
+    }
+
+    @GetMapping("/api/notifications")
+    public NotificationsResponse notifications(@AuthenticationPrincipal UUID userId) {
+        return social.notifications(userId);
+    }
+
+    @PostMapping("/api/seen/{tab}")
+    public ResponseEntity<Void> seen(@AuthenticationPrincipal UUID userId, @PathVariable String tab) {
+        social.markSeen(userId, tab);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/api/swipes/{targetId}")

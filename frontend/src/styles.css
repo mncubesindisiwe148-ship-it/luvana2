@@ -791,3 +791,88 @@ input {
     transition: none !important;
   }
 }
+
+/* ---------- Badges (+n), location row, chat layout ---------- */
+.badge {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 7px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: var(--sky-300);
+  color: var(--navy-900);
+  font: 700 0.72rem/1.5 var(--sans, system-ui, sans-serif);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.badge.inline {
+  margin-left: auto;
+  flex: none;
+}
+
+.list-item .badge {
+  color: var(--navy-900);
+  font-size: 0.8rem;
+}
+
+.tab-icon {
+  position: relative;
+  display: inline-block;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.badge.on-icon {
+  position: absolute;
+  top: -8px;
+  left: 60%;
+  margin: 0;
+  padding: 0 5px;
+  min-width: 18px;
+  font-size: 0.65rem;
+  line-height: 1.5;
+  background: #ff6b8a;
+  color: #fff;
+}
+
+.city-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.city-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.city-row .btn {
+  white-space: nowrap;
+}
+
+main.no-tabbar {
+  padding-bottom: 0;
+}
+
+.like-card {
+  max-width: 460px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 720px) {
+  .city-row {
+    flex-direction: column;
+  }
+
+  .chat {
+    height: calc(100vh - 150px);
+    height: calc(100dvh - 150px);
+    min-height: 0;
+  }
+
+  .composer {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}

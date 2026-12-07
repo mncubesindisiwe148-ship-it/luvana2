@@ -2,12 +2,14 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService, AuthResponse, Me } from './api.service';
+import { NotificationsService } from './notifications.service';
 import { clearToken, getToken, setToken } from './token';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private api = inject(ApiService);
   private router = inject(Router);
+  private notifications = inject(NotificationsService);
 
   /** The signed-in user, once loaded. Drives the navigation bar. */
   readonly me = signal<Me | null>(null);
@@ -40,6 +42,7 @@ export class AuthService {
   clearSession(): void {
     clearToken();
     this.me.set(null);
+    this.notifications.clear();
   }
 
   logout(): void {

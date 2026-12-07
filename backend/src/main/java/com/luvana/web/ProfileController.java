@@ -1,5 +1,6 @@
 package com.luvana.web;
 
+import com.luvana.dto.Dtos.DeleteAccountRequest;
 import com.luvana.dto.Dtos.MeResponse;
 import com.luvana.dto.Dtos.ProfileRequest;
 import com.luvana.model.Photo;
@@ -62,9 +63,11 @@ public class ProfileController {
                 .body(p.getData());
     }
 
-    @DeleteMapping("/api/me")
-    public ResponseEntity<Void> delete(@AuthenticationPrincipal UUID userId) {
-        profiles.deleteAccount(userId);
+    /** POST rather than DELETE so the password can travel in the request body. */
+    @PostMapping("/api/me/delete")
+    public ResponseEntity<Void> delete(@AuthenticationPrincipal UUID userId,
+                                       @Valid @RequestBody DeleteAccountRequest request) {
+        profiles.deleteAccount(userId, request.password());
         return ResponseEntity.noContent().build();
     }
 

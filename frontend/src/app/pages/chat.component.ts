@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, ChatMessage } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { errorInfo } from '../core/errors';
+import { NotificationsService } from '../core/notifications.service';
 
 @Component({
   selector: 'app-chat',
@@ -31,12 +32,22 @@ import { errorInfo } from '../core/errors';
         </div>
 
         @if (error()) {
-          <p class="error" role="alert" style="margin: 0 12px 8px">{{ error() }}</p>
+          <p class="error chat-error" role="alert">{{ error() }}</p>
         }
 
         <form class="composer" (ngSubmit)="send()">
-          <input name="body" [(ngModel)]="draft" maxlength="1000" placeholder="Write a message…" autocomplete="off" />
-          <button class="btn" type="submit" [disabled]="sending() || !draft.trim()">Send</button>
+          <input
+            name="body"
+            [(ngModel)]="draft"
+            maxlength="1000"
+            placeholder="Write a message…"
+            autocomplete="off"
+            enterkeyhint="send"
+            aria-label="Message"
+          />
+          <button class="btn" type="submit" [disabled]="sending() || !hasText()">
+            {{ sending() ? '…' : 'Send' }}
+          </button>
         </form>
       </section>
     </div>
@@ -47,12 +58,16 @@ import { errorInfo } from '../core/errors';
         color: var(--navy-600);
         margin: 20px 0;
       }
+      .chat-error {
+        margin: 0 12px 8px;
+      }
     `,
   ],
 })
 export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
   private api = inject(ApiService);
   private auth = inject(AuthService);
+  private notif = inject(NotificationsService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
@@ -68,8 +83,9 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   private otherId = '';
   private timer: ReturnType<typeof setInterval> | null = null;
-  private lastCount = -1;
   private stickToBottom = false;
+  /** Bumped whenever a send finishes, so an older in-flight refresh can't overwrite the newer list. */
+  private refreshSeq = 0;
 
   ngOnInit(): void {
     this.otherId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -87,7 +103,10 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
         // Simple polling keeps this working on any free host without WebSocket support.
         this.timer = setInterval(() => this.refresh(), 4000);
       },
-      error: (e) => this.error.set(errorInfo(e).message),
+      error: (e) => {
+        this.loading.set(false);
+        this.error.set(errorInfo(e).message);
+      },
     });
   }
 
@@ -95,6 +114,7 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
     if (this.timer) {
       clearInterval(this.timer);
     }
+    this.notif.refresh();
   }
 
   ngAfterViewChecked(): void {
@@ -103,6 +123,10 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
       el.scrollTop = el.scrollHeight;
       this.stickToBottom = false;
     }
+  }
+
+  hasText(): boolean {
+    return this.draft.trim().length > 0;
   }
 
   send(): void {
@@ -116,23 +140,30 @@ export class ChatComponent implements OnInit, OnDestroy, AfterViewChecked {
       next: (m) => {
         this.sending.set(false);
         this.draft = '';
-        this.messages.update((list) => [...list, m]);
-        this.lastCount = this.messages().length;
+        this.refreshSeq++; // ignore any refresh that started before this message existed
+        this.messages.update((list) => (list.some((x) => x.id === m.id) ? list : [...list, m]));
         this.stickToBottom = true;
       },
       error: (e) => {
         this.sending.set(false);
+        // The text stays in the box so nothing is lost; the person can just tap Send again.
         this.error.set(errorInfo(e).message);
       },
     });
   }
 
   private refresh(): void {
+    const seq = ++this.refreshSeq;
     this.api.messages(this.otherId).subscribe({
       next: (list) => {
+        if (seq !== this.refreshSeq) {
+          return;
+        }
         this.loading.set(false);
-        if (list.length !== this.lastCount) {
-          this.lastCount = list.length;
+        const current = this.messages();
+        const changed =
+          list.length !== current.length || list.some((m, i) => m.id !== current[i]?.id);
+        if (changed) {
           this.messages.set(list);
           this.stickToBottom = true;
         }

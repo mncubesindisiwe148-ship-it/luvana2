@@ -57,6 +57,12 @@ public class User {
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(nullable = false)
+    private Instant likesSeenAt = Instant.now();
+
+    @Column(nullable = false)
+    private Instant matchesSeenAt = Instant.now();
+
     public UUID getId() {
         return id;
     }
@@ -199,5 +205,21 @@ public class User {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Instant getLikesSeenAt() {
+        return likesSeenAt;
+    }
+
+    public void setLikesSeenAt(Instant likesSeenAt) {
+        this.likesSeenAt = likesSeenAt;
+    }
+
+    public Instant getMatchesSeenAt() {
+        return matchesSeenAt;
+    }
+
+    public void setMatchesSeenAt(Instant matchesSeenAt) {
+        this.matchesSeenAt = matchesSeenAt;
     }
 }
