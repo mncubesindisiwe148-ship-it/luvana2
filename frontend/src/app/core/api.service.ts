@@ -176,6 +176,10 @@ export class ApiService {
     return this.http.get<Card[]>('/api/discover');
   }
 
+  matchProfile(userId: string): Observable<Card> {
+    return this.http.get<Card>(`/api/matches/${userId}/profile`);
+  }
+
   removeMatch(userId: string) {
     return this.http.post<void>(`/api/matches/${userId}/remove`, {});
   }

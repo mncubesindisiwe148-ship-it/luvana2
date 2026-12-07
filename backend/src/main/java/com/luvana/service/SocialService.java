@@ -136,6 +136,15 @@ public class SocialService {
         messages.deleteBetween(meId, otherId);
     }
 
+    /** The full profile of someone I'm matched with. Only matches can be viewed this way. */
+    @Transactional(readOnly = true)
+    public CardResponse matchProfile(UUID meId, UUID otherId) {
+        requireMatch(meId, otherId);
+        User other = users.findById(otherId).filter(User::isProfileComplete).orElseThrow(() ->
+                new ApiException(HttpStatus.NOT_FOUND, "NO_USER", "That profile isn't available."));
+        return card(other);
+    }
+
     @Transactional(readOnly = true)
     public List<MatchResponse> matches(UUID meId) {
         Map<UUID, Integer> unread = new HashMap<>();

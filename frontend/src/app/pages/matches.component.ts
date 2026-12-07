@@ -1,15 +1,17 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ApiService, MatchItem } from '../core/api.service';
+import { ApiService, Card, MatchItem } from '../core/api.service';
 import { errorInfo } from '../core/errors';
 import { NotificationsService } from '../core/notifications.service';
 import { PhotoComponent } from '../shared/photo.component';
+import { PhotoGalleryComponent } from '../shared/photo-gallery.component';
+import { VoicePlayerComponent } from '../shared/voice-player.component';
 import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 
 @Component({
   selector: 'app-matches',
   standalone: true,
-  imports: [RouterLink, PhotoComponent, VerifiedBadgeComponent],
+  imports: [RouterLink, PhotoComponent, PhotoGalleryComponent, VoicePlayerComponent, VerifiedBadgeComponent],
   styles: [
     `
       .hint {
@@ -40,6 +42,39 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
         user-select: none;
         -webkit-user-select: none;
         transition: transform 0.18s ease-out;
+      }
+      .tap {
+        cursor: pointer;
+      }
+      .profile-modal {
+        text-align: left;
+        max-height: 92vh;
+        max-height: 92dvh;
+        overflow-y: auto;
+      }
+      .pm-name {
+        font-size: 1.9rem;
+        margin: 14px 0 0;
+      }
+      .pm-city {
+        margin: 0 0 12px;
+        color: var(--navy-600);
+      }
+      .bio {
+        margin: 12px 0;
+      }
+      .muted-dark {
+        color: var(--navy-600);
+      }
+      .pm-close {
+        color: var(--navy-800);
+        border-color: var(--navy-700);
+      }
+      .cta {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 14px;
       }
       .swipe-item.dragging {
         transition: none;
@@ -80,7 +115,10 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
               (pointermove)="onMove($event, m.id)"
               (pointerup)="onUp($event, m.id)"
               (pointercancel)="onCancel()">
-              <div class="avatar-wrap">
+              <div class="avatar-wrap tap" role="button" tabindex="0"
+                [attr.aria-label]="'View profile of ' + m.firstName"
+                (click)="openProfile($event, m)"
+                (keydown.enter)="openProfile($event, m)">
                 <app-photo [userId]="m.id" [initial]="m.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + m.firstName" [round]="true" ratio="1 / 1" />
               </div>
               <div class="grow">
@@ -96,6 +134,34 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
         </div>
       }
     </div>
+
+    @if (profileOpen()) {
+      <div class="overlay" role="dialog" aria-modal="true" aria-label="Profile" (click)="closeProfile()">
+        <div class="panel modal profile-modal" (click)="$event.stopPropagation()">
+          @if (profileLoading()) {
+            <p class="muted-dark">Loading profile…</p>
+          } @else if (profileError()) {
+            <p class="error" role="alert">{{ profileError() }}</p>
+          } @else if (profile(); as c) {
+            <app-photo-gallery [userId]="c.id" [slots]="c.photoSlots" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="4 / 5" />
+            <h2 class="pm-name">{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
+            <p class="pm-city">{{ c.city }}</p>
+            <app-voice-player [userId]="c.id" [seconds]="c.voiceDurationSeconds" />
+            <div class="prompt">
+              <small>{{ c.promptQuestion }}</small>
+              <p>{{ c.promptAnswer }}</p>
+            </div>
+            <p class="bio">{{ c.bio }}</p>
+          }
+          <div class="cta">
+            @if (profile(); as c) {
+              <a class="btn" [routerLink]="['/chat', c.id]" (click)="closeProfile()">Send a message</a>
+            }
+            <button type="button" class="btn btn-ghost pm-close" (click)="closeProfile()">Close</button>
+          </div>
+        </div>
+      </div>
+    }
   `,
 })
 export class MatchesComponent implements OnInit {
@@ -106,6 +172,41 @@ export class MatchesComponent implements OnInit {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly removingId = signal<string | null>(null);
+
+  // ---- profile view ----
+  readonly profileOpen = signal(false);
+  readonly profileLoading = signal(false);
+  readonly profileError = signal<string | null>(null);
+  readonly profile = signal<Card | null>(null);
+
+  /** Tapping the picture opens the profile. Tapping anywhere else on the row still opens the chat. */
+  openProfile(e: Event, m: MatchItem): void {
+    e.preventDefault();
+    e.stopPropagation();
+    if (this.openId()) {
+      this.openId.set(null);
+      return;
+    }
+    this.profile.set(null);
+    this.profileError.set(null);
+    this.profileLoading.set(true);
+    this.profileOpen.set(true);
+    this.api.matchProfile(m.id).subscribe({
+      next: (c) => {
+        this.profile.set(c);
+        this.profileLoading.set(false);
+      },
+      error: (err) => {
+        this.profileLoading.set(false);
+        this.profileError.set(errorInfo(err).message);
+      },
+    });
+  }
+
+  closeProfile(): void {
+    this.profileOpen.set(false);
+    this.profile.set(null);
+  }
 
   // ---- swipe-left-to-reveal state ----
   readonly openId = signal<string | null>(null);

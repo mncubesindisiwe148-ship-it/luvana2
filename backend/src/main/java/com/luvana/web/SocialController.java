@@ -60,6 +60,11 @@ public class SocialController {
         return social.matches(userId);
     }
 
+    @GetMapping("/api/matches/{otherId}/profile")
+    public CardResponse matchProfile(@AuthenticationPrincipal UUID userId, @PathVariable UUID otherId) {
+        return social.matchProfile(userId, otherId);
+    }
+
     @PostMapping("/api/matches/{otherId}/remove")
     public ResponseEntity<Void> removeMatch(@AuthenticationPrincipal UUID userId, @PathVariable UUID otherId) {
         social.removeMatch(userId, otherId);
