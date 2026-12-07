@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router';
   imports: [RouterLink],
   template: `
     <section class="hero container">
-      <p class="eyebrow">South African first dating</p>
+      <p class="eyebrow">South African dating app</p>
       <h1>Listen to who you're falling for.</h1>
       <p class="lede">
         On Luvana, every single profile comes with a voice note. No endless photo scrolling, no guessing at tone —
