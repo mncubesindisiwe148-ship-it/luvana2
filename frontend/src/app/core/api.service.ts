@@ -18,6 +18,10 @@ export interface Me {
   promptAnswer: string | null;
   hasVoice: boolean;
   voiceDurationSeconds: number | null;
+  heightCm: number | null;
+  skinTone: string | null;
+  intention: string | null;
+  interests: string[];
   hasPhoto: boolean;
   photoSlots: number[];
   verified: boolean;
@@ -40,6 +44,13 @@ export interface ProfileInput {
   promptAnswer: string;
 }
 
+export interface TraitsInput {
+  heightCm: number;
+  skinTone: string;
+  intention: string;
+  interests: string[];
+}
+
 export interface Card {
   id: string;
   firstName: string;
@@ -51,6 +62,10 @@ export interface Card {
   voiceDurationSeconds: number | null;
   photoSlots: number[];
   verified: boolean;
+  heightCm: number | null;
+  skinTone: string | null;
+  intention: string | null;
+  interests: string[];
 }
 
 export interface SwipeResult {
@@ -116,6 +131,10 @@ export class ApiService {
     return this.http.put<Me>('/api/me/profile', p);
   }
 
+  saveTraits(t: TraitsInput): Observable<Me> {
+    return this.http.put<Me>('/api/me/traits', t);
+  }
+
   uploadVoice(blob: Blob, durationSeconds: number): Observable<Me> {
     const form = new FormData();
     form.append('file', blob, 'voice-note');
@@ -141,8 +160,12 @@ export class ApiService {
   }
 
   /** A non-zero version adds ?v= so the browser fetches the new picture instead of its cached copy. */
-  photo(userId: string, version = 0, slot?: number): Observable<Blob> {
+  /** `matched` only changes the address, so the browser fetches a fresh (sharp) copy once you have matched. */
+  photo(userId: string, version = 0, slot?: number, matched = false): Observable<Blob> {
     const params: string[] = [];
+    if (matched) {
+      params.push('m=1');
+    }
     if (slot !== undefined && slot !== null) {
       params.push(`slot=${slot}`);
     }

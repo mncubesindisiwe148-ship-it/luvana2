@@ -3,6 +3,8 @@ package com.luvana.dto;
 import com.luvana.model.Gender;
 import com.luvana.model.Interest;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
@@ -63,7 +65,7 @@ public final class Dtos {
             UUID id, String email, String firstName, LocalDate birthDate, Gender gender, Interest interestedIn,
             String city, String bio, String promptQuestion, String promptAnswer,
             boolean hasVoice, Integer voiceDurationSeconds, boolean hasPhoto, List<Integer> photoSlots,
-            boolean verified,
+            boolean verified, Integer heightCm, String skinTone, String intention, List<String> interests,
             boolean profileComplete) {
     }
 
@@ -81,10 +83,20 @@ public final class Dtos {
             @NotBlank(message = "Answer your prompt") @Size(max = 300, message = "Prompt answer is too long (max 300)") String promptAnswer) {
     }
 
+    public record TraitsRequest(
+            @NotNull(message = "Choose your height")
+            @Min(value = 140, message = "Choose your height") @Max(value = 220, message = "Choose your height") Integer heightCm,
+            @NotBlank(message = "Choose your skin tone") String skinTone,
+            @NotBlank(message = "Choose what you're looking for") String intention,
+            @NotNull(message = "Pick 3 to 8 interests")
+            @Size(min = 3, max = 8, message = "Pick 3 to 8 interests") List<String> interests) {
+    }
+
     public record CardResponse(
             UUID id, String firstName, int age, String city, String bio,
             String promptQuestion, String promptAnswer, Integer voiceDurationSeconds,
-            List<Integer> photoSlots, boolean verified) {
+            List<Integer> photoSlots, boolean verified, Integer heightCm, String skinTone, String intention,
+            List<String> interests) {
     }
 
     public record SwipeRequest(boolean liked) {

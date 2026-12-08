@@ -55,17 +55,19 @@ export class PhotoComponent implements OnChanges, OnDestroy {
   @Input() version = 0;
   /** Which of the person's photos to show. Leave out for their main photo. */
   @Input() slot?: number;
+  /** Set for matches so a freshly unlocked (sharp) photo is fetched instead of an old blurred copy. */
+  @Input() matched = false;
 
   private api = inject(ApiService);
   readonly url = signal<string | null>(null);
   private objectUrl: string | null = null;
 
   ngOnChanges(changes: SimpleChanges): void {
-    if ((changes['userId'] || changes['version'] || changes['slot']) && this.userId) {
+    if ((changes['userId'] || changes['version'] || changes['slot'] || changes['matched']) && this.userId) {
       this.release();
       const id = this.userId;
       const v = this.version;
-      this.api.photo(id, v, this.slot).subscribe({
+      this.api.photo(id, v, this.slot, this.matched).subscribe({
         next: (blob) => {
           if (id !== this.userId) {
             return;

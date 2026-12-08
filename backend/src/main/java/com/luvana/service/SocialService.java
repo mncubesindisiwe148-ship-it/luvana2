@@ -208,6 +208,12 @@ public class SocialService {
         users.save(me);
     }
 
+    /** True when both people have liked each other. Photos are only shown sharp to matches. */
+    @Transactional(readOnly = true)
+    public boolean areMatched(UUID a, UUID b) {
+        return isMatched(a, b);
+    }
+
     private boolean isMatched(UUID a, UUID b) {
         return swipes.existsByFromUserIdAndToUserIdAndLikedTrue(a, b)
                 && swipes.existsByFromUserIdAndToUserIdAndLikedTrue(b, a);
@@ -236,7 +242,8 @@ public class SocialService {
     private CardResponse card(User u) {
         return new CardResponse(u.getId(), u.getFirstName(), ProfileService.ageOf(u.getBirthDate()), u.getCity(),
                 u.getBio(), u.getPromptQuestion(), u.getPromptAnswer(), voices.findDuration(u.getId()).orElse(null),
-                photos.slots(u.getId()), u.isVerified());
+                photos.slots(u.getId()), u.isVerified(), u.getHeightCm(), u.getSkinTone(), u.getIntention(),
+                com.luvana.model.Traits.split(u.getInterests()));
     }
 
     private static MessageDto dto(Message m) {

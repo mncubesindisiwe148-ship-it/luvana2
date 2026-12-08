@@ -2,7 +2,9 @@ package com.luvana.service;
 
 import com.luvana.dto.Dtos.MeResponse;
 import com.luvana.dto.Dtos.ProfileRequest;
+import com.luvana.dto.Dtos.TraitsRequest;
 import com.luvana.model.Photo;
+import com.luvana.model.Traits;
 import com.luvana.model.User;
 import com.luvana.model.VoiceNote;
 import com.luvana.repo.PhotoRepository;
@@ -65,6 +67,7 @@ public class ProfileService {
         return new MeResponse(u.getId(), u.getEmail(), u.getFirstName(), u.getBirthDate(), u.getGender(),
                 u.getInterestedIn(), u.getCity(), u.getBio(), u.getPromptQuestion(), u.getPromptAnswer(),
                 duration != null, duration, !slots.isEmpty(), slots, u.isVerified(),
+                u.getHeightCm(), u.getSkinTone(), u.getIntention(), Traits.split(u.getInterests()),
                 u.isProfileComplete());
     }
 
@@ -97,6 +100,32 @@ public class ProfileService {
         u.setBio(r.bio().trim());
         u.setPromptQuestion(r.promptQuestion().trim());
         u.setPromptAnswer(r.promptAnswer().trim());
+        refreshComplete(u);
+        return toMe(users.save(u));
+    }
+
+    /** Height, skin tone, what they are looking for and interests. All of them are required. */
+    @Transactional
+    public MeResponse updateTraits(UUID id, TraitsRequest r) {
+        if (r.heightCm() < Traits.MIN_HEIGHT_CM || r.heightCm() > Traits.MAX_HEIGHT_CM) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_HEIGHT", "Choose your height from the list.");
+        }
+        if (!Traits.SKIN_TONES.contains(r.skinTone())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_SKIN_TONE", "Choose your skin tone from the list.");
+        }
+        if (!Traits.INTENTIONS.contains(r.intention())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_INTENTION", "Choose what you're looking for from the list.");
+        }
+        List<String> interests = r.interests().stream().distinct().toList();
+        if (interests.size() < Traits.MIN_INTERESTS || interests.size() > Traits.MAX_INTERESTS
+                || !Traits.INTERESTS.containsAll(interests)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_INTERESTS", "Pick 3 to 8 interests from the list.");
+        }
+        User u = load(id);
+        u.setHeightCm(r.heightCm());
+        u.setSkinTone(r.skinTone());
+        u.setIntention(r.intention());
+        u.setInterests(Traits.join(interests));
         refreshComplete(u);
         return toMe(users.save(u));
     }
@@ -292,7 +321,9 @@ public class ProfileService {
     private void refreshComplete(User u) {
         boolean fields = notBlank(u.getFirstName()) && u.getBirthDate() != null && u.getGender() != null
                 && u.getInterestedIn() != null && notBlank(u.getCity()) && notBlank(u.getBio())
-                && notBlank(u.getPromptQuestion()) && notBlank(u.getPromptAnswer());
+                && notBlank(u.getPromptQuestion()) && notBlank(u.getPromptAnswer())
+                && u.getHeightCm() != null && notBlank(u.getSkinTone()) && notBlank(u.getIntention())
+                && Traits.split(u.getInterests()).size() >= Traits.MIN_INTERESTS;
         u.setProfileComplete(fields && photos.existsByUserId(u.getId()) && voices.existsById(u.getId()));
     }
 

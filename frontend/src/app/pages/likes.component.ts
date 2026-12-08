@@ -3,18 +3,19 @@ import { RouterLink } from '@angular/router';
 import { ApiService, Card, SwipeResult } from '../core/api.service';
 import { errorInfo } from '../core/errors';
 import { NotificationsService } from '../core/notifications.service';
-import { PhotoGalleryComponent } from '../shared/photo-gallery.component';
+import { BlindPhotoComponent } from '../shared/blind-photo.component';
+import { ProfileFactsComponent } from '../shared/profile-facts.component';
 import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 import { VoicePlayerComponent } from '../shared/voice-player.component';
 
 @Component({
   selector: 'app-likes',
   standalone: true,
-  imports: [RouterLink, PhotoGalleryComponent, VerifiedBadgeComponent, VoicePlayerComponent],
+  imports: [RouterLink, BlindPhotoComponent, ProfileFactsComponent, VerifiedBadgeComponent, VoicePlayerComponent],
   template: `
     <div class="container page">
       <h1 class="center">💙 Likes</h1>
-      <p class="muted center sub">People who liked you. Like them back to match and start talking.</p>
+      <p class="muted center sub">People who liked you. Their photos stay blurred until you match. Find them in Discover and like them there to match.</p>
 
       @if (error()) {
         <p class="error center" role="alert">{{ error() }}</p>
@@ -31,26 +32,23 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
       } @else {
         @for (c of cards(); track c.id) {
           <article class="profile-card like-card">
-            <app-photo-gallery
-              class="pc-photo"
-              [userId]="c.id"
-              [slots]="c.photoSlots"
-              [initial]="c.firstName.charAt(0).toUpperCase()"
-              [alt]="'Photo of ' + c.firstName"
-              ratio="1 / 1"
-            />
             <div class="pc-head">
               <h2>{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
               <span>{{ c.city }}</span>
             </div>
             <app-voice-player [userId]="c.id" [seconds]="c.voiceDurationSeconds" />
+            <app-profile-facts [facts]="c" />
+            <div class="about">
+              <small>About {{ c.firstName }}</small>
+              <p>{{ c.bio }}</p>
+            </div>
             <div class="prompt">
               <small>{{ c.promptQuestion }}</small>
               <p>{{ c.promptAnswer }}</p>
             </div>
+            <app-blind-photo class="pc-photo" [userId]="c.id" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Blurred photo of ' + c.firstName" ratio="16 / 8" />
             <div class="actions">
-              <button type="button" class="round pass" (click)="decide(c, false)" [disabled]="busyId() !== null" aria-label="Pass">✕</button>
-              <button type="button" class="round like" (click)="decide(c, true)" [disabled]="busyId() !== null" aria-label="Like back">💙</button>
+              <button type="button" class="notnow" (click)="decide(c, false)" [disabled]="busyId() !== null">Not interested</button>
             </div>
           </article>
         }
@@ -75,9 +73,19 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
       .sub {
         margin-top: -8px;
         margin-bottom: 24px;
+        color: var(--sky-300);
       }
       .like-card {
         margin-bottom: 22px;
+      }
+      .notnow {
+        border: 1.5px solid var(--navy-700);
+        background: transparent;
+        color: var(--navy-800);
+        border-radius: 999px;
+        padding: 10px 22px;
+        font: 600 0.95rem var(--sans);
+        cursor: pointer;
       }
       .btn-ghost.dark {
         color: var(--navy-800);

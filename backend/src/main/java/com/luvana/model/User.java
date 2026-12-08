@@ -50,6 +50,10 @@ public class User {
     private String bio;
     private String promptQuestion;
     private String promptAnswer;
+    private Integer heightCm;
+    private String skinTone;
+    private String intention;
+    private String interests; // comma-separated codes, see Traits
 
     @Column(nullable = false)
     private boolean profileComplete;
@@ -193,6 +197,38 @@ public class User {
 
     public void setPromptAnswer(String promptAnswer) {
         this.promptAnswer = promptAnswer;
+    }
+
+    public Integer getHeightCm() {
+        return heightCm;
+    }
+
+    public void setHeightCm(Integer heightCm) {
+        this.heightCm = heightCm;
+    }
+
+    public String getSkinTone() {
+        return skinTone;
+    }
+
+    public void setSkinTone(String skinTone) {
+        this.skinTone = skinTone;
+    }
+
+    public String getIntention() {
+        return intention;
+    }
+
+    public void setIntention(String intention) {
+        this.intention = intention;
+    }
+
+    public String getInterests() {
+        return interests;
+    }
+
+    public void setInterests(String interests) {
+        this.interests = interests;
     }
 
     public boolean isProfileComplete() {

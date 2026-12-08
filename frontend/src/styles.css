@@ -414,6 +414,22 @@ a {
   color: var(--navy-800);
 }
 
+.about {
+  margin: 10px 0 8px;
+}
+
+.about small {
+  display: block;
+  color: var(--navy-600);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.about p {
+  margin: 0;
+  color: var(--navy-800);
+}
+
 .actions {
   display: flex;
   justify-content: center;

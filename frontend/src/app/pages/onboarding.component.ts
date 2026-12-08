@@ -11,6 +11,8 @@ import { PhotoGalleryComponent } from '../shared/photo-gallery.component';
 import { PhotoEditorComponent } from '../shared/photo-editor.component';
 import { FaceScanComponent } from '../shared/face-scan.component';
 import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
+import { ProfileFactsComponent } from '../shared/profile-facts.component';
+import { HEIGHTS, INTENTIONS, INTERESTS, MAX_INTERESTS, MIN_INTERESTS, SKIN_TONES } from '../shared/traits';
 
 const PROMPTS = [
   'A simple pleasure of mine is…',
@@ -25,7 +27,7 @@ const PROMPTS = [
 @Component({
   selector: 'app-onboarding',
   standalone: true,
-  imports: [FormsModule, RouterLink, VoiceRecorderComponent, VoicePlayerComponent, PhotoComponent, PhotoEditorComponent, PhotoGalleryComponent, FaceScanComponent, VerifiedBadgeComponent],
+  imports: [FormsModule, RouterLink, VoiceRecorderComponent, VoicePlayerComponent, PhotoComponent, PhotoEditorComponent, PhotoGalleryComponent, FaceScanComponent, VerifiedBadgeComponent, ProfileFactsComponent],
   template: `
     <div class="container page tight">
       <div class="wrap">
@@ -52,16 +54,19 @@ const PROMPTS = [
           <button type="button" role="tab" class="tab" [class.on]="tab() === 'profile'" [attr.aria-selected]="tab() === 'profile'" (click)="tab.set('profile')">
             <span class="dot" [class.done]="detailsDone()">{{ detailsDone() ? '✓' : '1' }}</span> Profile
           </button>
+          <button type="button" role="tab" class="tab" [class.on]="tab() === 'traits'" [attr.aria-selected]="tab() === 'traits'" (click)="tab.set('traits')">
+            <span class="dot" [class.done]="traitsDone()">{{ traitsDone() ? '✓' : '2' }}</span> Traits
+          </button>
           <button type="button" role="tab" class="tab" [class.on]="tab() === 'photos'" [attr.aria-selected]="tab() === 'photos'" (click)="tab.set('photos')">
-            <span class="dot" [class.done]="hasPhoto()">{{ hasPhoto() ? '✓' : '2' }}</span> Photos
+            <span class="dot" [class.done]="hasPhoto()">{{ hasPhoto() ? '✓' : '3' }}</span> Photos
           </button>
           <button type="button" role="tab" class="tab" [class.on]="tab() === 'voice'" [attr.aria-selected]="tab() === 'voice'" (click)="tab.set('voice')">
-            <span class="dot" [class.done]="hasVoice()">{{ hasVoice() ? '✓' : '3' }}</span> Voice
+            <span class="dot" [class.done]="hasVoice()">{{ hasVoice() ? '✓' : '4' }}</span> Voice
           </button>
         </div>
 
         @if (!complete()) {
-          <p class="note">Finish all three tabs to go live. Each one saves on its own.</p>
+          <p class="note">Finish all four tabs to go live. Each one saves on its own.</p>
         } @else {
           <p class="note"><a routerLink="/discover">Your profile is live · Discover →</a></p>
         }
@@ -145,6 +150,67 @@ const PROMPTS = [
             <div class="danger-row">
               <button type="button" class="link-danger" (click)="openDelete()" [disabled]="deleting()">Delete my account</button>
             </div>
+          </section>
+        }
+
+        <!-- ============ TRAITS ============ -->
+        @if (tab() === 'traits') {
+          <section class="panel card">
+            <p class="sub">Tap to choose. People get to know you through these before they ever see your photos.</p>
+            @if (traitsError()) {
+              <p class="error" role="alert">{{ traitsError() }}</p>
+            }
+            @if (traitsOk()) {
+              <p class="ok" role="status">{{ traitsOk() }}</p>
+            }
+
+            <div class="field">
+              <label for="height">Height</label>
+              <select id="height" name="height" class="select" [(ngModel)]="traits.heightCm">
+                <option [ngValue]="null" disabled>Choose your height</option>
+                @for (h of heights; track h) {
+                  <option [ngValue]="h">{{ h }} cm</option>
+                }
+              </select>
+            </div>
+
+            <div class="group">
+              <span class="lbl">Skin tone</span>
+              <div class="tones" role="radiogroup" aria-label="Skin tone">
+                @for (t of skinTones; track t.code) {
+                  <button type="button" class="tone" role="radio" [class.on]="traits.skinTone === t.code" [attr.aria-checked]="traits.skinTone === t.code" (click)="traits.skinTone = t.code">
+                    <span class="swatch" [style.background]="t.color"></span>
+                    <span class="tone-name">{{ t.label }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="group">
+              <span class="lbl">Looking for</span>
+              <div class="intents" role="radiogroup" aria-label="Looking for">
+                @for (i of intentions; track i.code) {
+                  <button type="button" class="intent" role="radio" [class.on]="traits.intention === i.code" [attr.aria-checked]="traits.intention === i.code" (click)="traits.intention = i.code">
+                    <span class="ie">{{ i.emoji }}</span> {{ i.label }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="group">
+              <span class="lbl">Interests <span class="swipe-tip">{{ traits.interests.length }}/{{ maxInterests }} · pick at least {{ minInterests }}</span></span>
+              <div class="ints" role="group" aria-label="Interests">
+                @for (i of interestOptions; track i.code) {
+                  <button type="button" class="int" [class.on]="hasInterest(i.code)" [attr.aria-pressed]="hasInterest(i.code)" (click)="toggleInterest(i.code)">
+                    {{ i.emoji }} {{ i.label }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-block" (click)="saveTraits()" [disabled]="savingTraits()">
+              {{ savingTraits() ? 'Saving…' : 'Save traits' }}
+            </button>
           </section>
         }
 
@@ -264,9 +330,16 @@ const PROMPTS = [
               <p>{{ savedPromptA() }}</p>
             </div>
           }
-          @if (savedBio()) {
-            <p class="bio">{{ savedBio() }}</p>
+          @if (traitsDone()) {
+            <app-profile-facts [facts]="savedFacts()" />
           }
+          @if (savedBio()) {
+            <div class="about">
+              <small>About {{ displayName() }}</small>
+              <p>{{ savedBio() }}</p>
+            </div>
+          }
+          <p class="pv-blind">🔒 Others see your photos blurred until you match.</p>
           <button type="button" class="btn btn-ghost pv-close" (click)="showPreview.set(false)">Close</button>
         </div>
       </div>
@@ -413,8 +486,8 @@ const PROMPTS = [
       }
       .tabs {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 4px;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 2px;
         padding: 4px;
         border-radius: 999px;
         background: rgba(159, 208, 255, 0.14);
@@ -427,14 +500,101 @@ const PROMPTS = [
         border: 0;
         background: transparent;
         color: var(--sky-100);
-        padding: 9px 4px;
+        padding: 9px 2px;
         border-radius: 999px;
-        font: 600 0.9rem var(--sans);
+        font: 600 0.82rem var(--sans);
         cursor: pointer;
       }
       .tab.on {
         background: var(--sky-100);
         color: var(--navy-900);
+      }
+      .select {
+        width: 100%;
+        min-height: 48px;
+        padding: 0 14px;
+        border-radius: 14px;
+        border: 1.5px solid var(--navy-700);
+        background: #fff;
+        color: var(--navy-900);
+        font: 600 1rem var(--sans);
+      }
+      .tones {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 6px;
+      }
+      .tone {
+        display: grid;
+        justify-items: center;
+        gap: 4px;
+        padding: 6px 0 4px;
+        border: 2px solid transparent;
+        border-radius: 14px;
+        background: transparent;
+        color: var(--navy-800);
+        cursor: pointer;
+        font: 600 0.68rem var(--sans);
+      }
+      .tone .swatch {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 1px solid rgba(8, 26, 58, 0.25);
+      }
+      .tone.on {
+        border-color: var(--navy-800);
+        background: rgba(29, 79, 145, 0.1);
+      }
+      .intents {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .intent {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 13px;
+        border: 1.5px solid var(--navy-700);
+        border-radius: 999px;
+        background: #fff;
+        color: var(--navy-800);
+        font: 600 0.88rem var(--sans);
+        cursor: pointer;
+      }
+      .intent .ie {
+        font-size: 1rem;
+      }
+      .intent.on {
+        background: var(--navy-800);
+        border-color: var(--navy-800);
+        color: #fff;
+      }
+      .ints {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .int {
+        padding: 8px 13px;
+        border-radius: 999px;
+        border: 1.5px solid var(--navy-700);
+        background: #fff;
+        color: var(--navy-800);
+        font: 600 0.88rem var(--sans);
+        cursor: pointer;
+      }
+      .int.on {
+        background: var(--navy-800);
+        border-color: var(--navy-800);
+        color: #fff;
+      }
+      .pv-blind {
+        text-align: center;
+        font-size: 0.82rem;
+        color: var(--navy-600);
+        margin: 10px 0 0;
       }
       .dot {
         width: 18px;
@@ -737,7 +897,7 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   readonly hasVoice = signal(false);
   readonly voiceSeconds = signal(0);
   readonly photoVersion = signal(0);
-  readonly tab = signal<'profile' | 'photos' | 'voice'>('profile');
+  readonly tab = signal<'profile' | 'traits' | 'photos' | 'voice'>('profile');
   readonly showPreview = signal(false);
   readonly displayName = signal('');
   readonly age = signal<number | null>(null);
@@ -755,6 +915,29 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   readonly voiceVersion = signal(0);
   readonly newPhoto = signal<Blob | null>(null);
   readonly newVoice = signal<RecordedVoice | null>(null);
+
+  readonly traitsDone = signal(false);
+  readonly savingTraits = signal(false);
+  readonly traitsError = signal<string | null>(null);
+  readonly traitsOk = signal<string | null>(null);
+  readonly savedFacts = signal<{ heightCm: number | null; skinTone: string | null; intention: string | null; interests: string[] }>({
+    heightCm: null,
+    skinTone: null,
+    intention: null,
+    interests: [],
+  });
+  readonly heights = HEIGHTS;
+  readonly skinTones = SKIN_TONES;
+  readonly intentions = INTENTIONS;
+  readonly interestOptions = INTERESTS;
+  readonly minInterests = MIN_INTERESTS;
+  readonly maxInterests = MAX_INTERESTS;
+  traits: { heightCm: number | null; skinTone: string; intention: string; interests: string[] } = {
+    heightCm: null,
+    skinTone: '',
+    intention: '',
+    interests: [],
+  };
 
   readonly savingProfile = signal(false);
   readonly savingPhoto = signal(false);
@@ -795,7 +978,15 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     }
     this.myId.set(me.id);
     this.applyMe(me);
-    this.tab.set(!this.detailsDone() ? 'profile' : !me.hasPhoto ? 'photos' : !me.hasVoice ? 'voice' : 'profile');
+    this.traits = {
+      heightCm: me.heightCm ?? null,
+      skinTone: me.skinTone ?? '',
+      intention: me.intention ?? '',
+      interests: [...(me.interests ?? [])],
+    };
+    this.tab.set(
+      !this.detailsDone() ? 'profile' : !this.traitsDone() ? 'traits' : !me.hasPhoto ? 'photos' : !me.hasVoice ? 'voice' : 'profile',
+    );
     this.form = {
       firstName: me.firstName ?? '',
       birthDate: me.birthDate ?? '',
@@ -816,6 +1007,15 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     this.detailsDone.set(
       !!(me.firstName && me.birthDate && me.gender && me.interestedIn && me.city && me.bio && me.promptAnswer),
     );
+    this.traitsDone.set(
+      !!(me.heightCm && me.skinTone && me.intention && (me.interests?.length ?? 0) >= MIN_INTERESTS),
+    );
+    this.savedFacts.set({
+      heightCm: me.heightCm ?? null,
+      skinTone: me.skinTone ?? null,
+      intention: me.intention ?? null,
+      interests: me.interests ?? [],
+    });
     this.hasPhoto.set(me.hasPhoto);
     this.photoSlots.set(me.photoSlots ?? []);
     this.verified.set(me.verified);
@@ -872,7 +1072,9 @@ export class OnboardingComponent implements OnInit, OnDestroy {
         this.savingProfile.set(false);
         this.applyMe(me);
         this.profileOk.set(this.nextHint(me, 'Profile saved.'));
-        if (!me.hasPhoto) {
+        if (!me.heightCm || !me.skinTone || !me.intention || (me.interests?.length ?? 0) < MIN_INTERESTS) {
+          this.tab.set('traits');
+        } else if (!me.hasPhoto) {
           this.tab.set('photos');
         }
       },
@@ -881,6 +1083,52 @@ export class OnboardingComponent implements OnInit, OnDestroy {
         this.profileError.set(errorInfo(e).message);
       },
     });
+  }
+
+  hasInterest(code: string): boolean {
+    return this.traits.interests.includes(code);
+  }
+
+  toggleInterest(code: string): void {
+    const list = this.traits.interests;
+    if (list.includes(code)) {
+      this.traits.interests = list.filter((c) => c !== code);
+    } else if (list.length < MAX_INTERESTS) {
+      this.traits.interests = [...list, code];
+    } else {
+      this.traitsError.set(`You can pick up to ${MAX_INTERESTS} interests. Tap one to remove it first.`);
+    }
+  }
+
+  saveTraits(): void {
+    this.traitsError.set(null);
+    this.traitsOk.set(null);
+    const t = this.traits;
+    if (!t.heightCm || !t.skinTone || !t.intention) {
+      this.traitsError.set('Please choose your height, skin tone and what you are looking for.');
+      return;
+    }
+    if (t.interests.length < MIN_INTERESTS) {
+      this.traitsError.set(`Pick at least ${MIN_INTERESTS} interests.`);
+      return;
+    }
+    this.savingTraits.set(true);
+    this.api
+      .saveTraits({ heightCm: t.heightCm, skinTone: t.skinTone, intention: t.intention, interests: t.interests })
+      .subscribe({
+        next: (me) => {
+          this.savingTraits.set(false);
+          this.applyMe(me);
+          this.traitsOk.set(this.nextHint(me, 'Traits saved.'));
+          if (!me.hasPhoto) {
+            this.tab.set('photos');
+          }
+        },
+        error: (e) => {
+          this.savingTraits.set(false);
+          this.traitsError.set(errorInfo(e).message);
+        },
+      });
   }
 
   setGender(g: Gender): void {
@@ -1022,6 +1270,9 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     const missing: string[] = [];
     if (!(me.birthDate && me.gender && me.interestedIn && me.city && me.bio && me.promptAnswer)) {
       missing.push('profile');
+    }
+    if (!(me.heightCm && me.skinTone && me.intention && (me.interests?.length ?? 0) >= MIN_INTERESTS)) {
+      missing.push('traits');
     }
     if (!me.hasPhoto) {
       missing.push('photo');

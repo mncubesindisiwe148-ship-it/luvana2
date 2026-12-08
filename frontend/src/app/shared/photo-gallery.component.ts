@@ -9,9 +9,9 @@ import { PhotoComponent } from './photo.component';
   template: `
     <div class="gal">
       @if (slots.length > 0) {
-        <app-photo [userId]="userId" [slot]="slots[index()]" [initial]="initial" [alt]="alt" [ratio]="ratio" [fit]="fit" />
+        <app-photo [userId]="userId" [slot]="slots[index()]" [initial]="initial" [alt]="alt" [ratio]="ratio" [fit]="fit" [matched]="matched" />
       } @else {
-        <app-photo [userId]="userId" [initial]="initial" [alt]="alt" [ratio]="ratio" [fit]="fit" />
+        <app-photo [userId]="userId" [initial]="initial" [alt]="alt" [ratio]="ratio" [fit]="fit" [matched]="matched" />
       }
       @if (slots.length > 1) {
         <button type="button" class="nav prev" (click)="step(-1)" aria-label="Previous photo">‹</button>
@@ -77,6 +77,7 @@ export class PhotoGalleryComponent implements OnChanges {
   @Input() alt = 'Profile photo';
   @Input() ratio = '4 / 5';
   @Input() fit: 'cover' | 'contain' = 'cover';
+  @Input() matched = false;
 
   readonly index = signal(0);
 

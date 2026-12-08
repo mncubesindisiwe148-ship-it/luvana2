@@ -3,16 +3,22 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { ApiService, Card, SwipeResult } from '../core/api.service';
 import { errorInfo } from '../core/errors';
-import { PhotoGalleryComponent } from '../shared/photo-gallery.component';
 import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 import { VoicePlayerComponent } from '../shared/voice-player.component';
+import { BlindPhotoComponent } from '../shared/blind-photo.component';
+import { ProfileFactsComponent } from '../shared/profile-facts.component';
 
 @Component({
   selector: 'app-discover',
   standalone: true,
-  imports: [RouterLink, VoicePlayerComponent, PhotoGalleryComponent, VerifiedBadgeComponent],
+  imports: [RouterLink, VoicePlayerComponent, BlindPhotoComponent, ProfileFactsComponent, VerifiedBadgeComponent],
   styles: [
     `
+      .listen {
+        margin: 16px 0 -4px;
+        font-size: 0.88rem;
+        color: var(--navy-600);
+      }
       .swipe-hint {
         text-align: center;
         font-size: 0.85rem;
@@ -84,17 +90,22 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
         >
           <span class="stamp like-stamp" [style.opacity]="likeOpacity()">LIKE</span>
           <span class="stamp nope-stamp" [style.opacity]="nopeOpacity()">PASS</span>
-          <app-photo-gallery class="pc-photo" [userId]="c.id" [slots]="c.photoSlots" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="4 / 5" />
           <div class="pc-head">
             <h2>{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
             <span>{{ c.city }}</span>
           </div>
+          <p class="listen">🎧 Listen first. Their voice tells you more than a photo.</p>
           <app-voice-player [userId]="c.id" [seconds]="c.voiceDurationSeconds" />
+          <app-profile-facts [facts]="c" />
+          <div class="about">
+            <small>About {{ c.firstName }}</small>
+            <p>{{ c.bio }}</p>
+          </div>
           <div class="prompt">
             <small>{{ c.promptQuestion }}</small>
             <p>{{ c.promptAnswer }}</p>
           </div>
-          <p class="bio">{{ c.bio }}</p>
+          <app-blind-photo class="pc-photo" [userId]="c.id" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Blurred photo of ' + c.firstName" ratio="16 / 8" />
           <div class="actions">
             <button type="button" class="round pass" (click)="decide(false)" [disabled]="busy()" aria-label="Pass">✕</button>
             <button type="button" class="round like" (click)="decide(true)" [disabled]="busy()" aria-label="Like">♥</button>
