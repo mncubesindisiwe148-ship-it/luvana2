@@ -149,29 +149,29 @@ const PROMPTS = [
           </section>
         }
 
-        @if (tab() === 'profile') {
-          <section class="premium" [class.on]="premium()" aria-label="Luvana Premium">
-            <div class="pr-head">
-              <span class="star" aria-hidden="true">⭐</span>
-              <div>
-                <strong>Luvana Premium</strong>
-                <small>R50 per month · unlimited likes</small>
-              </div>
-            </div>
-            @if (premium()) {
-              <p class="pr-status">✓ Active until {{ premiumUntil() | date: 'd MMM y' }}</p>
-            } @else {
-              <p class="pr-status">Free accounts get 15 likes a day. {{ likesLeft() ?? 15 }} left today.</p>
-            }
-            @if (payMsg()) {
-              <p [class]="payOk() ? 'pr-msg ok-msg' : 'pr-msg err-msg'" role="status">{{ payMsg() }}</p>
-            }
-            <button type="button" class="btn btn-block gold" (click)="goPremium()" [disabled]="paying()">
-              {{ paying() ? 'Opening PayFast…' : premium() ? 'Add 30 more days · R50' : 'Get Premium · R50 / month' }}
-            </button>
-            <small class="pr-fine">One payment for 30 days. It does not renew by itself. Secure payment by PayFast.</small>
-          </section>
-        }
+        // @if (tab() === 'profile') {
+        //   <section class="premium" [class.on]="premium()" aria-label="Luvana Premium">
+        //     <div class="pr-head">
+        //       <span class="star" aria-hidden="true">⭐</span>
+        //       <div>
+        //         <strong>Luvana Premium</strong>
+        //         <small>R50 per month · unlimited likes</small>
+        //       </div>
+        //     </div>
+        //     @if (premium()) {
+        //       <p class="pr-status">✓ Active until {{ premiumUntil() | date: 'd MMM y' }}</p>
+        //     } @else {
+        //       <p class="pr-status">Free accounts get 15 likes a day. {{ likesLeft() ?? 15 }} left today.</p>
+        //     }
+        //     @if (payMsg()) {
+        //       <p [class]="payOk() ? 'pr-msg ok-msg' : 'pr-msg err-msg'" role="status">{{ payMsg() }}</p>
+        //     }
+        //     <button type="button" class="btn btn-block gold" (click)="goPremium()" [disabled]="paying()">
+        //       {{ paying() ? 'Opening PayFast…' : premium() ? 'Add 30 more days · R50' : 'Get Premium · R50 / month' }}
+        //     </button>
+        //     <small class="pr-fine">One payment for 30 days. It does not renew by itself. Secure payment by PayFast.</small>
+        //   </section>
+        // }
 
         <!-- ============ PHOTOS ============ -->
         @if (tab() === 'photos') {
