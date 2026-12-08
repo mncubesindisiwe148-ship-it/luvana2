@@ -19,6 +19,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/login.component').then((m) => m.LoginComponent),
   },
   {
+    path: 'forgot',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./pages/forgot.component').then((m) => m.ForgotComponent),
+  },
+  {
     path: 'verify',
     loadComponent: () => import('./pages/verify.component').then((m) => m.VerifyComponent),
   },

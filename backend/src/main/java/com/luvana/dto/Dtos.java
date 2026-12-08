@@ -41,6 +41,17 @@ public final class Dtos {
     public record ResendRequest(@NotBlank(message = "Email is required") String email) {
     }
 
+    public record ForgotRequest(@NotBlank(message = "Email is required") String email) {
+    }
+
+    public record ResetRequest(
+            @NotBlank(message = "Email is required") String email,
+            @NotBlank(message = "Enter the 6-digit code")
+            @Pattern(regexp = "\\d{6}", message = "Enter the 6-digit code") String code,
+            @NotBlank(message = "Password is required")
+            @Size(min = 8, max = 72, message = "Password must be 8 to 72 characters") String newPassword) {
+    }
+
     /** devCode is only ever filled in local development when no email provider is configured. */
     public record RegisterResponse(String email, String devCode) {
     }

@@ -57,6 +57,17 @@ public class EmailService {
     }
 
     public void sendVerification(String to, String firstName, String code) {
+        sendCode(to, firstName, code, "Your Luvana verification code: " + code,
+                "here is your verification code:", "If you didn't sign up, you can ignore this email.");
+    }
+
+    public void sendPasswordReset(String to, String firstName, String code) {
+        sendCode(to, firstName, code, "Your Luvana password reset code: " + code,
+                "here is your password reset code:",
+                "If you didn't ask to reset your password, you can ignore this email. Your password has not changed.");
+    }
+
+    private void sendCode(String to, String firstName, String code, String subject, String intro, String footer) {
         if (!isConfigured()) {
             if (devReturnCode) {
                 log.warn("Email provider not configured (dev mode). Verification code for {} is {}", to, code);
@@ -70,8 +81,8 @@ public class EmailService {
         Map<String, Object> body = Map.of(
                 "sender", Map.of("name", fromName, "email", fromEmail),
                 "to", List.of(Map.of("email", to)),
-                "subject", "Your Luvana verification code: " + code,
-                "htmlContent", html(firstName, code));
+                "subject", subject,
+                "htmlContent", html(firstName, code, intro, footer));
         try {
             rest.post()
                     .uri(BREVO_URL)
@@ -124,18 +135,18 @@ public class EmailService {
         });
     }
 
-    private static String html(String firstName, String code) {
+    private static String html(String firstName, String code, String intro, String footer) {
         String name = HtmlUtils.htmlEscape(firstName == null ? "there" : firstName);
         return """
                 <div style="background:#081a3a;padding:32px 16px;font-family:Georgia,'Times New Roman',serif">
                   <div style="max-width:440px;margin:0 auto;background:#eaf5ff;border-radius:20px;padding:32px;text-align:center;color:#081a3a">
                     <h1 style="margin:0 0 4px;font-size:28px">Luvana</h1>
                     <p style="margin:0 0 24px;color:#143274;font-family:Arial,sans-serif;font-size:14px">Voice-first dating</p>
-                    <p style="font-family:Arial,sans-serif;font-size:16px">Hi %s, here is your verification code:</p>
+                    <p style="font-family:Arial,sans-serif;font-size:16px">Hi %s, %s</p>
                     <p style="font-size:38px;letter-spacing:10px;font-weight:bold;background:#9fd0ff;border-radius:14px;padding:14px 0;margin:16px 0">%s</p>
-                    <p style="font-family:Arial,sans-serif;font-size:13px;color:#143274">It expires in 15 minutes. If you didn't sign up, you can ignore this email.</p>
+                    <p style="font-family:Arial,sans-serif;font-size:13px;color:#143274">It expires in 15 minutes. %s</p>
                   </div>
                 </div>
-                """.formatted(name, code);
+                """.formatted(name, intro, code, HtmlUtils.htmlEscape(footer));
     }
 }

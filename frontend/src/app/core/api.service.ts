@@ -96,6 +96,14 @@ export class ApiService {
     return this.http.post<{ message: string; devCode: string | null }>('/api/auth/resend', { email });
   }
 
+  forgotPassword(email: string) {
+    return this.http.post<{ message: string; devCode: string | null }>('/api/auth/forgot', { email });
+  }
+
+  resetPassword(email: string, code: string, newPassword: string) {
+    return this.http.post<{ message: string }>('/api/auth/reset', { email, code, newPassword });
+  }
+
   login(email: string, password: string): Observable<AuthResponse> {
     return this.http.post<AuthResponse>('/api/auth/login', { email, password });
   }

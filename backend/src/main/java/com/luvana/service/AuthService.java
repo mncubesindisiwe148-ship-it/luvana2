@@ -6,6 +6,7 @@ import com.luvana.dto.Dtos.LoginRequest;
 import com.luvana.dto.Dtos.MessageResponse;
 import com.luvana.dto.Dtos.RegisterRequest;
 import com.luvana.dto.Dtos.RegisterResponse;
+import com.luvana.dto.Dtos.ResetRequest;
 import com.luvana.dto.Dtos.VerifyRequest;
 import com.luvana.model.User;
 import com.luvana.repo.UserRepository;
@@ -127,6 +128,45 @@ public class AuthService {
         return auth(u);
     }
 
+    /** Emails a reset code. Always answers the same way so nobody can find out which emails have accounts. */
+    public MessageResponse forgotPassword(String rawEmail) {
+        String generic = "If there is an account for that email, a reset code is on its way.";
+        User u = users.findByEmailIgnoreCase(normalize(rawEmail)).orElse(null);
+        if (u == null || !u.isEmailVerified()) {
+            return new MessageResponse(generic, null);
+        }
+        String devCode = sendCode(u, false, true);
+        return new MessageResponse(generic, devCode);
+    }
+
+    public MessageResponse resetPassword(ResetRequest r) {
+        String address = normalize(r.email());
+        User u = users.findByEmailIgnoreCase(address).orElse(null);
+        String bad = "That code is incorrect or has expired.";
+        if (u == null || !u.isEmailVerified() || u.getVerificationCodeHash() == null
+                || u.getVerificationExpiresAt() == null || Instant.now().isAfter(u.getVerificationExpiresAt())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CODE", bad);
+        }
+        if (u.getVerificationAttempts() >= MAX_ATTEMPTS) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_ATTEMPTS",
+                    "Too many wrong attempts. Please request a new code.");
+        }
+        boolean ok = MessageDigest.isEqual(
+                hash(r.code(), u.getEmail()).getBytes(StandardCharsets.UTF_8),
+                u.getVerificationCodeHash().getBytes(StandardCharsets.UTF_8));
+        if (!ok) {
+            u.setVerificationAttempts(u.getVerificationAttempts() + 1);
+            users.save(u);
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CODE", "That code is incorrect.");
+        }
+        u.setPasswordHash(encoder.encode(r.newPassword()));
+        u.setVerificationCodeHash(null);
+        u.setVerificationExpiresAt(null);
+        u.setVerificationAttempts(0);
+        users.save(u);
+        return new MessageResponse("Your password has been changed. You can sign in now.", null);
+    }
+
     private AuthResponse auth(User u) {
         return new AuthResponse(jwt.issue(u.getId()), profiles.toMe(u));
     }
@@ -136,6 +176,10 @@ public class AuthService {
      * is rejected; otherwise it is silently skipped.
      */
     private String sendCode(User u, boolean strict) {
+        return sendCode(u, strict, false);
+    }
+
+    private String sendCode(User u, boolean strict, boolean passwordReset) {
         Instant now = Instant.now();
         Instant sentAt = u.getVerificationSentAt();
         if (sentAt != null && now.isBefore(sentAt.plus(RESEND_COOLDOWN))) {
@@ -152,7 +196,11 @@ public class AuthService {
         u.setVerificationSentAt(now);
         u = users.save(u);
         try {
-            email.sendVerification(u.getEmail(), u.getFirstName(), code);
+            if (passwordReset) {
+                email.sendPasswordReset(u.getEmail(), u.getFirstName(), code);
+            } else {
+                email.sendVerification(u.getEmail(), u.getFirstName(), code);
+            }
         } catch (ApiException e) {
             u.setVerificationSentAt(null); // let the user retry immediately
             users.save(u);

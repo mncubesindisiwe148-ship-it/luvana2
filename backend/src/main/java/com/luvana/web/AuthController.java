@@ -1,11 +1,13 @@
 package com.luvana.web;
 
 import com.luvana.dto.Dtos.AuthResponse;
+import com.luvana.dto.Dtos.ForgotRequest;
 import com.luvana.dto.Dtos.LoginRequest;
 import com.luvana.dto.Dtos.MessageResponse;
 import com.luvana.dto.Dtos.RegisterRequest;
 import com.luvana.dto.Dtos.RegisterResponse;
 import com.luvana.dto.Dtos.ResendRequest;
+import com.luvana.dto.Dtos.ResetRequest;
 import com.luvana.dto.Dtos.VerifyRequest;
 import com.luvana.service.AuthService;
 import jakarta.validation.Valid;
@@ -37,6 +39,16 @@ public class AuthController {
     @PostMapping("/resend")
     public MessageResponse resend(@Valid @RequestBody ResendRequest request) {
         return auth.resend(request.email());
+    }
+
+    @PostMapping("/forgot")
+    public MessageResponse forgot(@Valid @RequestBody ForgotRequest request) {
+        return auth.forgotPassword(request.email());
+    }
+
+    @PostMapping("/reset")
+    public MessageResponse reset(@Valid @RequestBody ResetRequest request) {
+        return auth.resetPassword(request);
     }
 
     @PostMapping("/login")

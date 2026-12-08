@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { errorInfo } from '../core/errors';
@@ -15,6 +15,9 @@ import { errorInfo } from '../core/errors';
         <h1>Welcome back</h1>
         <p class="sub">Sign in to hear who's been waiting.</p>
 
+        @if (resetDone) {
+          <p class="notice">Your password was changed. Sign in with the new one.</p>
+        }
         @if (error()) {
           <p class="error" role="alert">{{ error() }}</p>
         }
@@ -40,6 +43,8 @@ import { errorInfo } from '../core/errors';
           </button>
         </form>
 
+        <p class="divider"><a routerLink="/forgot" [queryParams]="{ email: email.trim() || null }">Forgot your password?</a></p>
+
         <p class="divider">New to Luvana? <a routerLink="/register">Create an account</a></p>
       </div>
     </div>
@@ -57,6 +62,7 @@ export class LoginComponent {
   private api = inject(ApiService);
   private auth = inject(AuthService);
   private router = inject(Router);
+  readonly resetDone = !!inject(ActivatedRoute).snapshot.queryParamMap.get('reset');
 
   email = '';
   password = '';
