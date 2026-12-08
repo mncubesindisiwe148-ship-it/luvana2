@@ -13,19 +13,6 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
   imports: [RouterLink, VoicePlayerComponent, PhotoGalleryComponent, VerifiedBadgeComponent],
   styles: [
     `
-      .quota {
-        text-align: center;
-        margin: 0 0 6px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: var(--sky-100);
-      }
-      .upgrade {
-        display: inline-block;
-        margin-left: 6px;
-        font-weight: 700;
-        color: var(--sky-100);
-      }
       .swipe-hint {
         text-align: center;
         font-size: 0.85rem;
@@ -75,21 +62,9 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
   ],
   template: `
     <div class="container page">
-      @if (!loading() && card()) {
-        <p class="quota">
-          @if (premium()) {
-            ⭐ Unlimited likes
-          } @else {
-            ♥ {{ likesLeft() }} free {{ likesLeft() === 1 ? 'like' : 'likes' }} left today
-          }
-        </p>
-      }
       @if (error()) {
         <p class="error center" role="alert">
           {{ error() }}
-          @if (limitHit()) {
-            <a routerLink="/profile" class="upgrade">Go Premium ⭐</a>
-          }
         </p>
       }
 
@@ -164,9 +139,6 @@ export class DiscoverComponent implements OnInit {
   readonly match = signal<SwipeResult | null>(null);
 
   // ---- daily likes ----
-  readonly premium = signal(this.auth.me()?.premium ?? false);
-  readonly likesLeft = signal<number>(this.auth.me()?.likesLeftToday ?? 15);
-  readonly limitHit = signal(false);
 
   // ---- swipe gesture state ----
   readonly dragX = signal(0);
@@ -302,11 +274,6 @@ export class DiscoverComponent implements OnInit {
       next: (result) => {
         this.busy.set(false);
         this.dragX.set(0);
-        this.limitHit.set(false);
-        this.premium.set(result.likesLeft === null || result.likesLeft === undefined);
-        if (result.likesLeft !== null && result.likesLeft !== undefined) {
-          this.likesLeft.set(result.likesLeft);
-        }
         this.cards.update((list) => list.slice(1));
         if (result.matched) {
           this.match.set(result);
@@ -317,12 +284,7 @@ export class DiscoverComponent implements OnInit {
       error: (e) => {
         this.busy.set(false);
         this.dragX.set(0); // swipe failed: bring the card back
-        const info = errorInfo(e);
-        if (info.code === 'LIKE_LIMIT') {
-          this.likesLeft.set(0);
-          this.limitHit.set(true);
-        }
-        this.error.set(info.message);
+        this.error.set(errorInfo(e).message);
       },
     });
   }

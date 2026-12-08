@@ -27,17 +27,9 @@ services:
         sync: false
       - key: FACEPP_API_SECRET     # Face++ free secret
         sync: false
-      - key: PAYFAST_MERCHANT_ID   # PayFast merchant id (R50/month premium)
-        sync: false
-      - key: PAYFAST_MERCHANT_KEY
-        sync: false
-      - key: PAYFAST_PASSPHRASE
-        sync: false
-      - key: PAYFAST_SANDBOX       # true = test payments, false = real money
-        value: "true"
       - key: CORS_ALLOWED_ORIGINS  # the static site's address, e.g. https://luvana-web.onrender.com
         sync: false
-      - key: FRONTEND_URL          # same address; PayFast sends people back here after paying
+      - key: FRONTEND_URL          # same address as the static site
         sync: false
       - key: DEV_RETURN_CODE       # must stay false in production
         value: "false"
@@ -61,7 +53,7 @@ services:
     headers:
       - path: /*
         name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.onrender.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za"
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://*.onrender.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
       - path: /*
         name: Referrer-Policy
         value: same-origin

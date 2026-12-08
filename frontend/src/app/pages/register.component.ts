@@ -46,6 +46,12 @@ import { errorInfo } from '../core/errors';
           </button>
         </form>
 
+        <p class="hint" style="text-align:center;margin-top:10px">
+          By creating an account you confirm you are 18+ and agree to the
+          <a href="/terms.html" target="_blank" rel="noopener">Terms</a> and
+          <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.
+        </p>
+
         <p class="divider">Already have an account? <a routerLink="/login">Sign in</a></p>
       </div>
     </div>

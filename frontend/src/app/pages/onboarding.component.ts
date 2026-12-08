@@ -1,8 +1,7 @@
-import { DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ApiService, CheckoutInfo, Gender, Interest, Me, ProfileInput } from '../core/api.service';
+import { ApiService, Gender, Interest, Me, ProfileInput } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { errorInfo } from '../core/errors';
 import { RecordedVoice, VoiceRecorderComponent } from '../shared/voice-recorder.component';
@@ -26,7 +25,7 @@ const PROMPTS = [
 @Component({
   selector: 'app-onboarding',
   standalone: true,
-  imports: [FormsModule, RouterLink, VoiceRecorderComponent, VoicePlayerComponent, PhotoComponent, PhotoEditorComponent, PhotoGalleryComponent, FaceScanComponent, VerifiedBadgeComponent, DatePipe],
+  imports: [FormsModule, RouterLink, VoiceRecorderComponent, VoicePlayerComponent, PhotoComponent, PhotoEditorComponent, PhotoGalleryComponent, FaceScanComponent, VerifiedBadgeComponent],
   template: `
     <div class="container page tight">
       <div class="wrap">
@@ -148,30 +147,6 @@ const PROMPTS = [
             </div>
           </section>
         }
-
-        // @if (tab() === 'profile') {
-        //   <section class="premium" [class.on]="premium()" aria-label="Luvana Premium">
-        //     <div class="pr-head">
-        //       <span class="star" aria-hidden="true">⭐</span>
-        //       <div>
-        //         <strong>Luvana Premium</strong>
-        //         <small>R50 per month · unlimited likes</small>
-        //       </div>
-        //     </div>
-        //     @if (premium()) {
-        //       <p class="pr-status">✓ Active until {{ premiumUntil() | date: 'd MMM y' }}</p>
-        //     } @else {
-        //       <p class="pr-status">Free accounts get 15 likes a day. {{ likesLeft() ?? 15 }} left today.</p>
-        //     }
-        //     @if (payMsg()) {
-        //       <p [class]="payOk() ? 'pr-msg ok-msg' : 'pr-msg err-msg'" role="status">{{ payMsg() }}</p>
-        //     }
-        //     <button type="button" class="btn btn-block gold" (click)="goPremium()" [disabled]="paying()">
-        //       {{ paying() ? 'Opening PayFast…' : premium() ? 'Add 30 more days · R50' : 'Get Premium · R50 / month' }}
-        //     </button>
-        //     <small class="pr-fine">One payment for 30 days. It does not renew by itself. Secure payment by PayFast.</small>
-        //   </section>
-        // }
 
         <!-- ============ PHOTOS ============ -->
         @if (tab() === 'photos') {
@@ -382,62 +357,6 @@ const PROMPTS = [
         color: #fff;
         font-size: 0.75rem;
         font-weight: 600;
-      }
-      .premium {
-        padding: 16px;
-        border-radius: 24px;
-        color: #fff;
-        background: linear-gradient(135deg, var(--navy-700), #1d9bf0);
-        box-shadow: 0 14px 34px rgba(2, 8, 24, 0.4);
-      }
-      .premium.on {
-        background: linear-gradient(135deg, #0d4f8c, #2fb5ff);
-      }
-      .pr-head {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      .pr-head strong {
-        display: block;
-        font: 700 1.2rem var(--serif);
-      }
-      .pr-head small {
-        opacity: 0.9;
-      }
-      .star {
-        font-size: 1.8rem;
-      }
-      .pr-status {
-        margin: 10px 0 0;
-        font-size: 0.9rem;
-        font-weight: 600;
-      }
-      .pr-msg {
-        margin: 8px 0 0;
-        font-size: 0.85rem;
-        font-weight: 600;
-        padding: 8px 10px;
-        border-radius: 12px;
-        background: rgba(255, 255, 255, 0.92);
-      }
-      .ok-msg {
-        color: #1d7a46;
-      }
-      .err-msg {
-        color: #a31d3c;
-      }
-      .gold {
-        background: #fff;
-        color: var(--navy-900);
-        border-color: #fff;
-      }
-      .pr-fine {
-        display: block;
-        margin-top: 8px;
-        font-size: 0.72rem;
-        opacity: 0.85;
-        text-align: center;
       }
       .preview {
         text-align: left;
@@ -826,12 +745,6 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   readonly savedBio = signal('');
   readonly savedPromptQ = signal('');
   readonly savedPromptA = signal('');
-  readonly premium = signal(false);
-  readonly premiumUntil = signal<string | null>(null);
-  readonly likesLeft = signal<number | null>(null);
-  readonly paying = signal(false);
-  readonly payMsg = signal<string | null>(null);
-  readonly payOk = signal(true);
   readonly slotIndexes = [0, 1, 2, 3];
   readonly photoSlots = signal<number[]>([]);
   readonly activeSlot = signal(0);
@@ -882,8 +795,7 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     }
     this.myId.set(me.id);
     this.applyMe(me);
-    const returning = !!this.route.snapshot.queryParamMap.get('payment');
-    this.tab.set(returning ? 'profile' : !this.detailsDone() ? 'profile' : !me.hasPhoto ? 'photos' : !me.hasVoice ? 'voice' : 'profile');
+    this.tab.set(!this.detailsDone() ? 'profile' : !me.hasPhoto ? 'photos' : !me.hasVoice ? 'voice' : 'profile');
     this.form = {
       firstName: me.firstName ?? '',
       birthDate: me.birthDate ?? '',
@@ -894,7 +806,6 @@ export class OnboardingComponent implements OnInit, OnDestroy {
       promptQuestion: me.promptQuestion ?? PROMPTS[0],
       promptAnswer: me.promptAnswer ?? '',
     };
-    void this.handlePaymentReturn();
   }
 
   /** Refreshes the status flags from the server's view of the profile (does not touch the form). */
@@ -916,9 +827,6 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     this.savedBio.set(me.bio ?? '');
     this.savedPromptQ.set(me.promptQuestion ?? '');
     this.savedPromptA.set(me.promptAnswer ?? '');
-    this.premium.set(me.premium);
-    this.premiumUntil.set(me.premiumUntil);
-    this.likesLeft.set(me.likesLeftToday);
   }
 
   private ageFrom(birthDate: string): number {
@@ -933,72 +841,6 @@ export class OnboardingComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
-  }
-
-  // ---------- Premium ----------
-
-  goPremium(): void {
-    if (this.paying()) {
-      return;
-    }
-    this.payMsg.set(null);
-    this.paying.set(true);
-    this.api.premiumCheckout().subscribe({
-      next: (info) => this.postToPayFast(info), // leaves this page for PayFast's secure payment page
-      error: (e) => {
-        this.paying.set(false);
-        this.payOk.set(false);
-        this.payMsg.set(errorInfo(e).message);
-      },
-    });
-  }
-
-  private postToPayFast(info: CheckoutInfo): void {
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = info.action;
-    form.style.display = 'none';
-    for (const [name, value] of Object.entries(info.fields)) {
-      const input = document.createElement('input');
-      input.type = 'hidden';
-      input.name = name;
-      input.value = value;
-      form.appendChild(input);
-    }
-    document.body.appendChild(form);
-    form.submit();
-  }
-
-  /** PayFast sends the person back with ?payment=success or ?payment=cancelled. */
-  private async handlePaymentReturn(): Promise<boolean> {
-    const result = this.route.snapshot.queryParamMap.get('payment');
-    if (!result) {
-      return false;
-    }
-    this.router.navigate([], { queryParams: { payment: null }, replaceUrl: true });
-    this.tab.set('profile');
-    if (result === 'cancelled') {
-      this.payOk.set(false);
-      this.payMsg.set("Payment cancelled. You haven't been charged.");
-      return true;
-    }
-    this.payOk.set(true);
-    this.payMsg.set('Payment received. Switching on Premium…');
-    // PayFast confirms to our server a moment after the payment, so check a few times.
-    for (let i = 0; i < 10 && !this.destroyed; i++) {
-      await new Promise((r) => setTimeout(r, 2500));
-      const me = await this.auth.ensureMe(true);
-      if (me) {
-        this.applyMe(me);
-        if (me.premium) {
-          this.payMsg.set('Premium is active. Enjoy unlimited likes!');
-          return true;
-        }
-      }
-    }
-    this.payOk.set(false);
-    this.payMsg.set('Your payment is still being confirmed. Premium switches on automatically within a few minutes.');
-    return true;
   }
 
   saveProfile(): void {

@@ -52,7 +52,7 @@ public final class Dtos {
             UUID id, String email, String firstName, LocalDate birthDate, Gender gender, Interest interestedIn,
             String city, String bio, String promptQuestion, String promptAnswer,
             boolean hasVoice, Integer voiceDurationSeconds, boolean hasPhoto, List<Integer> photoSlots,
-            boolean verified, boolean premium, Instant premiumUntil, Integer likesLeftToday,
+            boolean verified,
             boolean profileComplete) {
     }
 
@@ -79,7 +79,7 @@ public final class Dtos {
     public record SwipeRequest(boolean liked) {
     }
 
-    public record SwipeResponse(boolean matched, UUID userId, String firstName, Integer likesLeft) {
+    public record SwipeResponse(boolean matched, UUID userId, String firstName) {
     }
 
     public record MatchResponse(UUID id, String firstName, int age, String city, int unread, boolean verified) {
@@ -101,7 +101,4 @@ public final class Dtos {
     public record MessageDto(UUID id, UUID senderId, String body, Instant createdAt) {
     }
 
-    /** What the browser needs to send the person to PayFast's secure payment page. */
-    public record CheckoutResponse(String action, java.util.Map<String, String> fields) {
-    }
 }

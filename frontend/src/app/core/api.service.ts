@@ -21,10 +21,6 @@ export interface Me {
   hasPhoto: boolean;
   photoSlots: number[];
   verified: boolean;
-  premium: boolean;
-  premiumUntil: string | null;
-  /** Free likes left today; null means unlimited (Premium). */
-  likesLeftToday: number | null;
   profileComplete: boolean;
 }
 
@@ -61,12 +57,6 @@ export interface SwipeResult {
   matched: boolean;
   userId: string;
   firstName: string;
-  likesLeft: number | null;
-}
-
-export interface CheckoutInfo {
-  action: string;
-  fields: Record<string, string>;
 }
 
 export interface MatchItem {
@@ -192,10 +182,6 @@ export class ApiService {
 
   removeMatch(userId: string) {
     return this.http.post<void>(`/api/matches/${userId}/remove`, {});
-  }
-
-  premiumCheckout(): Observable<CheckoutInfo> {
-    return this.http.post<CheckoutInfo>('/api/premium/checkout', {});
   }
 
   swipe(userId: string, liked: boolean): Observable<SwipeResult> {

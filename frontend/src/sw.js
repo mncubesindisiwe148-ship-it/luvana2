@@ -21,7 +21,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
 
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')
-      || url.pathname.startsWith('/actuator/') || url.pathname === '/config.json') {
+      || url.pathname.startsWith('/actuator/') || url.pathname === '/config.json' || url.pathname.startsWith('/.well-known/')) {
     return; // network only
   }
 

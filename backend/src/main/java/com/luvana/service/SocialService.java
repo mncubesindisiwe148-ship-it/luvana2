@@ -36,12 +36,9 @@ public class SocialService {
     private final SwipeRepository swipes;
     private final MessageRepository messages;
     private final PhotoRepository photos;
-    private final LikeLimitService likeLimit;
 
     public SocialService(UserRepository users, VoiceNoteRepository voices,
-                         SwipeRepository swipes, MessageRepository messages, PhotoRepository photos,
-                         LikeLimitService likeLimit) {
-        this.likeLimit = likeLimit;
+                         SwipeRepository swipes, MessageRepository messages, PhotoRepository photos) {
         this.users = users;
         this.voices = voices;
         this.swipes = swipes;
@@ -115,9 +112,6 @@ public class SocialService {
                 new ApiException(HttpStatus.NOT_FOUND, "NO_USER", "That profile isn't available."));
 
         if (swipes.findByFromUserIdAndToUserId(meId, targetId).isEmpty()) {
-            if (liked) {
-                likeLimit.requireAllowance(me); // free accounts: 15 likes a day
-            }
             Swipe s = new Swipe();
             s.setFromUserId(meId);
             s.setToUserId(targetId);
@@ -126,7 +120,7 @@ public class SocialService {
         }
         boolean matched = isMatched(meId, targetId);
         swipes.flush();
-        return new SwipeResponse(matched, targetId, target.getFirstName(), likeLimit.likesLeft(me));
+        return new SwipeResponse(matched, targetId, target.getFirstName());
     }
 
     /**

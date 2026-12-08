@@ -96,6 +96,7 @@ public class AuthService {
         u.setVerificationExpiresAt(null);
         u.setVerificationAttempts(0);
         u = users.save(u);
+        email.notifyOwnerNewSignup(u.getFirstName(), u.getEmail());
         return auth(u);
     }
 

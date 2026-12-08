@@ -28,11 +28,14 @@ public class EmailService {
     private final String fromEmail;
     private final String fromName;
     private final boolean devReturnCode;
+    private final String ownerEmail;
 
     public EmailService(@Value("${luvana.email.brevo-api-key}") String apiKey,
                         @Value("${luvana.email.from-email}") String fromEmail,
                         @Value("${luvana.email.from-name}") String fromName,
-                        @Value("${luvana.email.dev-return-code}") boolean devReturnCode) {
+                        @Value("${luvana.email.dev-return-code}") boolean devReturnCode,
+                        @Value("${luvana.email.owner-email:}") String ownerEmail) {
+        this.ownerEmail = ownerEmail == null ? "" : ownerEmail.trim();
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.fromEmail = fromEmail == null ? "" : fromEmail.trim();
         this.fromName = fromName;
@@ -83,6 +86,42 @@ public class EmailService {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "EMAIL_SEND_FAILED",
                     "We couldn't send the verification email. Please try again in a moment.");
         }
+    }
+
+    /**
+     * Tells the app owner that someone finished signing up. Runs in the background and never throws,
+     * so a mail problem can never block a new user.
+     */
+    public void notifyOwnerNewSignup(String firstName, String userEmail) {
+        if (!isConfigured() || ownerEmail.isEmpty()) {
+            return;
+        }
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                String when = java.time.ZonedDateTime.now(java.time.ZoneId.of("Africa/Johannesburg"))
+                        .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm"));
+                String name = HtmlUtils.htmlEscape(firstName == null ? "Someone" : firstName);
+                String mail = HtmlUtils.htmlEscape(userEmail);
+                Map<String, Object> body = Map.of(
+                        "sender", Map.of("name", fromName, "email", fromEmail),
+                        "to", List.of(Map.of("email", ownerEmail)),
+                        "subject", "New Luvana sign-up: " + (firstName == null ? "someone" : firstName),
+                        "htmlContent", "<div style=\"font-family:Arial,sans-serif;font-size:16px\">"
+                                + "<h2>New sign-up on Luvana \uD83D\uDC99</h2>"
+                                + "<p><b>Name:</b> " + name + "<br><b>Email:</b> " + mail
+                                + "<br><b>Time:</b> " + when + " (South Africa)</p></div>");
+                rest.post()
+                        .uri(BREVO_URL)
+                        .header("api-key", apiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .body(body)
+                        .retrieve()
+                        .toBodilessEntity();
+            } catch (Exception e) {
+                log.warn("Owner sign-up notification failed: {}", e.getMessage());
+            }
+        });
     }
 
     private static String html(String firstName, String code) {
