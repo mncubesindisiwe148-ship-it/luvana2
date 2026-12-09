@@ -1015,8 +1015,16 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   }
 
   /** Refreshes the status flags from the server's view of the profile (does not touch the form). */
+  /** null until the first profile has been loaded, so opening an already-finished profile never redirects. */
+  private seenComplete: boolean | null = null;
+
   private applyMe(me: Me): void {
     this.auth.me.set(me);
+    // The moment the last required step is saved, take the person to Discover.
+    if (this.seenComplete === false && me.profileComplete) {
+      setTimeout(() => this.router.navigateByUrl('/discover'), 1200);
+    }
+    this.seenComplete = me.profileComplete;
     this.complete.set(me.profileComplete);
     this.locked.set(!!me.birthDate && !!me.gender);
     this.detailsDone.set(
