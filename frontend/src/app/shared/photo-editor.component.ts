@@ -1,259 +1,357 @@
-import { Component, ElementRef, EventEmitter, Output, ViewChild, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  OnChanges,
+  OnDestroy,
+  Output,
+  SimpleChanges,
+  ViewChild,
+  signal,
+} from '@angular/core';
 
-const FRAME_W = 560; // the preview is drawn at 560 x 700 and shown smaller on screen
-const FRAME_H = 700;
 const OUT_W = 1080; // saved photo size (4:5)
 const OUT_H = 1350;
-const MIN_SIDE = 300;
-const MAX_ZOOM = 4;
+const MIN_SIDE = 300; // the picked photo must be at least this big
+const ASPECT = 0.8; // crop width / height (4:5)
+const HANDLE_HIT = 28; // how close (in screen pixels) a touch must be to a corner to grab it
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+type Mode = 'none' | 'move' | 'resize';
 
 /**
- * Pick a photo, then drag it to position it and use the slider to zoom in or out.
- * Whatever is inside the frame is what gets saved (a 4:5 JPEG).
+ * A pop-up for placing a photo: the crop box can be moved by dragging inside it and resized by dragging
+ * any of its four corners. Saving happens here, so there is no separate save button on the page.
  */
 @Component({
   selector: 'app-photo-editor',
   standalone: true,
   template: `
-    <div class="editor">
-      <label class="btn btn-ghost small pick">
-        {{ hasImage() ? 'Choose a different photo' : 'Choose a photo' }}
-        <input type="file" accept="image/*" (change)="onFile($event)" hidden />
-      </label>
+    <div class="overlay soft" role="dialog" aria-modal="true" aria-label="Position your photo">
+      <div class="panel modal cropper">
+        <h2>Position your photo</h2>
 
-      @if (busy()) {
-        <p class="hint">Preparing your photo…</p>
-      }
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
-      }
+        @if (loading()) {
+          <p class="hint">Preparing your photo…</p>
+        }
+        @if (loadError()) {
+          <p class="error" role="alert">{{ loadError() }}</p>
+        }
+        @if (ready()) {
+          <canvas
+            #canvas
+            class="frame"
+            (pointerdown)="onDown($event)"
+            (pointermove)="onMove($event)"
+            (pointerup)="onUp($event)"
+            (pointercancel)="onUp($event)"
+            aria-label="Photo crop area. Drag the corners to resize, drag inside to move."
+          ></canvas>
+          <p class="hint">Drag the corners to resize · Drag inside to move</p>
+        }
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
 
-      @if (hasImage()) {
-        <canvas
-          #canvas
-          class="frame"
-          [width]="W"
-          [height]="H"
-          (pointerdown)="onDown($event)"
-          (pointermove)="onMove($event)"
-          (pointerup)="onUp($event)"
-          (pointercancel)="onUp($event)"
-          (wheel)="onWheel($event)"
-          aria-label="Photo preview. Drag to move it."
-        ></canvas>
-        <div class="zoom">
-          <span aria-hidden="true">–</span>
-          <input
-            type="range"
-            min="1"
-            [max]="maxZoom"
-            step="0.01"
-            [value]="zoom()"
-            (input)="onZoom($event)"
-            aria-label="Zoom"
-          />
-          <span aria-hidden="true">+</span>
+        <div class="buttons">
+          <button type="button" class="btn btn-ghost dark" (click)="cancelled.emit()" [disabled]="saving">Cancel</button>
+          <button type="button" class="btn" (click)="onSave()" [disabled]="saving || !ready()">
+            {{ saving ? 'Saving…' : 'Save photo' }}
+          </button>
         </div>
-        <p class="hint">Drag to move · Slide to zoom</p>
-      }
+      </div>
     </div>
   `,
   styles: [
     `
-      .editor {
+      .cropper {
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 10px;
+        max-height: 92dvh;
       }
-      .pick {
-        color: var(--navy-800);
-        border-color: var(--navy-700);
-        cursor: pointer;
+      .cropper h2 {
+        margin: 0;
+        font-size: 1.5rem;
       }
       .frame {
-        width: 100%;
-        max-width: 220px;
-        aspect-ratio: 4 / 5;
-        border-radius: 22px;
-        background: var(--sky-200);
+        border-radius: 14px;
+        background: var(--navy-900);
         touch-action: none;
-        cursor: grab;
-      }
-      .zoom {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        width: 100%;
-        max-width: 220px;
-        color: var(--navy-800);
-        font-weight: 700;
-      }
-      .zoom input {
-        flex: 1;
-        accent-color: var(--navy-700);
+        cursor: crosshair;
       }
       .hint {
         margin: 0;
         font-size: 0.85rem;
         color: var(--navy-600);
+        text-align: center;
+      }
+      .buttons {
+        display: flex;
+        gap: 10px;
+        width: 100%;
+        margin-top: 4px;
+      }
+      .buttons .btn {
+        flex: 1;
+      }
+      .btn-ghost.dark {
+        color: var(--navy-800);
+        border-color: var(--navy-700);
       }
     `,
   ],
 })
-export class PhotoEditorComponent {
-  @Output() picked = new EventEmitter<Blob | null>();
+export class PhotoEditorComponent implements OnChanges, OnDestroy {
+  /** The photo the person picked. */
+  @Input({ required: true }) file!: File;
+  /** True while the page is uploading the cropped photo. */
+  @Input() saving = false;
+  /** An upload problem to show inside the pop-up. */
+  @Input() error: string | null = null;
+  /** The cropped 4:5 JPEG, when Save is pressed. */
+  @Output() saved = new EventEmitter<Blob>();
+  @Output() cancelled = new EventEmitter<void>();
   @ViewChild('canvas') canvas?: ElementRef<HTMLCanvasElement>;
 
-  readonly W = FRAME_W;
-  readonly H = FRAME_H;
-  readonly maxZoom = MAX_ZOOM;
-  readonly hasImage = signal(false);
-  readonly busy = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly zoom = signal(1);
+  readonly loading = signal(true);
+  readonly ready = signal(false);
+  readonly loadError = signal<string | null>(null);
 
   private img: ImageBitmap | null = null;
-  private cx = 0; // the point of the picture that sits in the middle of the frame
-  private cy = 0;
-  private dragging = false;
+  private crop: Rect = { x: 0, y: 0, w: 0, h: 0 };
+  private minW = 200;
+  private k = 1; // screen pixels per picture pixel
+  private cssW = 0;
+  private cssH = 0;
+
+  private mode: Mode = 'none';
   private lastX = 0;
   private lastY = 0;
+  private anchorX = 0;
+  private anchorY = 0;
+  private sx: -1 | 1 = 1;
+  private sy: -1 | 1 = 1;
 
-  async onFile(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) {
-      return;
-    }
-    this.error.set(null);
-    if (!file.type.startsWith('image/')) {
-      this.error.set('Please choose an image file.');
-      return;
-    }
-    this.busy.set(true);
-    try {
-      let bitmap: ImageBitmap;
-      try {
-        bitmap = await createImageBitmap(file);
-      } catch {
-        throw new Error("We couldn't read that photo. Try a JPG, PNG or WebP image.");
-      }
-      if (Math.min(bitmap.width, bitmap.height) < MIN_SIDE) {
-        bitmap.close();
-        throw new Error(`That photo is too small. Please use one at least ${MIN_SIDE}px wide and tall.`);
-      }
-      this.img?.close();
-      this.img = bitmap;
-      this.cx = bitmap.width / 2;
-      this.cy = bitmap.height / 2;
-      this.zoom.set(1);
-      this.hasImage.set(true);
-      setTimeout(() => {
-        this.draw();
-        this.emit();
-      });
-    } catch (e) {
-      this.picked.emit(null);
-      this.error.set(e instanceof Error ? e.message : "We couldn't read that photo. Try a different one.");
-    } finally {
-      this.busy.set(false);
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['file'] && this.file) {
+      void this.load(this.file);
     }
   }
 
-  /** Clears the chosen picture (after saving, or when switching to another slot). */
-  reset(): void {
+  ngOnDestroy(): void {
+    this.img?.close();
+  }
+
+  private async load(file: File): Promise<void> {
+    this.loading.set(true);
+    this.ready.set(false);
+    this.loadError.set(null);
     this.img?.close();
     this.img = null;
-    this.hasImage.set(false);
-    this.error.set(null);
-    this.zoom.set(1);
-  }
-
-  onZoom(e: Event): void {
-    this.zoom.set(Number((e.target as HTMLInputElement).value));
-    this.clamp();
-    this.draw();
-    this.emit();
-  }
-
-  onWheel(e: WheelEvent): void {
-    e.preventDefault();
-    const next = Math.min(MAX_ZOOM, Math.max(1, this.zoom() - e.deltaY / 500));
-    this.zoom.set(next);
-    this.clamp();
-    this.draw();
-    this.emit();
-  }
-
-  onDown(e: PointerEvent): void {
-    this.dragging = true;
-    this.lastX = e.clientX;
-    this.lastY = e.clientY;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  }
-
-  onMove(e: PointerEvent): void {
-    if (!this.dragging || !this.img) {
+    if (!file.type.startsWith('image/')) {
+      this.fail('Please choose an image file.');
       return;
     }
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const toFrame = FRAME_W / rect.width; // screen pixels -> frame pixels
-    const scale = this.scale();
-    this.cx -= ((e.clientX - this.lastX) * toFrame) / scale;
-    this.cy -= ((e.clientY - this.lastY) * toFrame) / scale;
-    this.lastX = e.clientX;
-    this.lastY = e.clientY;
-    this.clamp();
-    this.draw();
-  }
-
-  onUp(e: PointerEvent): void {
-    if (this.dragging) {
-      this.dragging = false;
-      this.emit();
-    }
-  }
-
-  /** How much the picture is enlarged so that it always fills the frame, times the zoom slider. */
-  private scale(): number {
-    const img = this.img!;
-    return Math.max(FRAME_W / img.width, FRAME_H / img.height) * this.zoom();
-  }
-
-  /** Keeps the picture covering the whole frame (no empty edges). */
-  private clamp(): void {
-    if (!this.img) {
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+    } catch {
+      this.fail("We couldn't read that photo. Try a JPG, PNG or WebP image.");
       return;
     }
-    const s = this.scale();
-    const halfW = FRAME_W / 2 / s;
-    const halfH = FRAME_H / 2 / s;
-    this.cx = Math.min(this.img.width - halfW, Math.max(halfW, this.cx));
-    this.cy = Math.min(this.img.height - halfH, Math.max(halfH, this.cy));
+    if (Math.min(bitmap.width, bitmap.height) < MIN_SIDE) {
+      bitmap.close();
+      this.fail(`That photo is too small. Please use one at least ${MIN_SIDE}px wide and tall.`);
+      return;
+    }
+    this.img = bitmap;
+    // Start with the biggest 4:5 box that fits, centred.
+    const w = Math.min(bitmap.width, bitmap.height * ASPECT);
+    const h = w / ASPECT;
+    this.crop = { x: (bitmap.width - w) / 2, y: (bitmap.height - h) / 2, w, h };
+    this.minW = Math.min(w, Math.max(200, w * 0.25));
+    this.loading.set(false);
+    this.ready.set(true);
+    setTimeout(() => {
+      this.sizeCanvas();
+      this.draw();
+    });
   }
 
-  private paint(ctx: CanvasRenderingContext2D, width: number, height: number): void {
-    const img = this.img!;
-    const s = this.scale() * (width / FRAME_W);
-    ctx.fillStyle = '#d6e9ff';
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(img, width / 2 - this.cx * s, height / 2 - this.cy * s, img.width * s, img.height * s);
+  private fail(message: string): void {
+    this.loading.set(false);
+    this.loadError.set(message);
+  }
+
+  /** Makes the canvas as large as fits on screen, with the whole picture visible. */
+  private sizeCanvas(): void {
+    const el = this.canvas?.nativeElement;
+    const img = this.img;
+    if (!el || !img) {
+      return;
+    }
+    const maxW = Math.min(window.innerWidth - 72, 420);
+    const maxH = window.innerHeight * 0.52;
+    this.k = Math.min(maxW / img.width, maxH / img.height);
+    this.cssW = Math.round(img.width * this.k);
+    this.cssH = Math.round(img.height * this.k);
+    const dpr = window.devicePixelRatio || 1;
+    el.width = Math.round(this.cssW * dpr);
+    el.height = Math.round(this.cssH * dpr);
+    el.style.width = this.cssW + 'px';
+    el.style.height = this.cssH + 'px';
   }
 
   private draw(): void {
     const el = this.canvas?.nativeElement;
     const ctx = el?.getContext('2d');
-    if (!el || !ctx || !this.img) {
+    const img = this.img;
+    if (!el || !ctx || !img) {
       return;
     }
-    this.paint(ctx, FRAME_W, FRAME_H);
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, this.cssW, this.cssH);
+    ctx.drawImage(img, 0, 0, this.cssW, this.cssH);
+
+    const k = this.k;
+    const c = this.crop;
+    const x = c.x * k;
+    const y = c.y * k;
+    const w = c.w * k;
+    const h = c.h * k;
+
+    // Dim everything outside the crop box.
+    ctx.fillStyle = 'rgba(5, 15, 36, 0.6)';
+    ctx.fillRect(0, 0, this.cssW, y);
+    ctx.fillRect(0, y + h, this.cssW, this.cssH - y - h);
+    ctx.fillRect(0, y, x, h);
+    ctx.fillRect(x + w, y, this.cssW - x - w, h);
+
+    // Thirds grid, border, and corner handles.
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 1; i <= 2; i++) {
+      ctx.moveTo(x + (w * i) / 3, y);
+      ctx.lineTo(x + (w * i) / 3, y + h);
+      ctx.moveTo(x, y + (h * i) / 3);
+      ctx.lineTo(x + w, y + (h * i) / 3);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    for (const [hx, hy] of [
+      [x, y],
+      [x + w, y],
+      [x, y + h],
+      [x + w, y + h],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(hx, hy, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#1d4f91';
+      ctx.stroke();
+    }
   }
 
-  /** Renders what is inside the frame as a JPEG and hands it to the page. */
-  private emit(): void {
+  /** Screen position inside the canvas, in screen pixels. */
+  private local(e: PointerEvent): { x: number; y: number } {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  onDown(e: PointerEvent): void {
     if (!this.img) {
+      return;
+    }
+    const p = this.local(e);
+    const c = this.crop;
+    const k = this.k;
+    const corners: Array<{ x: number; y: number; sx: -1 | 1; sy: -1 | 1; ax: number; ay: number }> = [
+      { x: c.x * k, y: c.y * k, sx: -1, sy: -1, ax: c.x + c.w, ay: c.y + c.h },
+      { x: (c.x + c.w) * k, y: c.y * k, sx: 1, sy: -1, ax: c.x, ay: c.y + c.h },
+      { x: c.x * k, y: (c.y + c.h) * k, sx: -1, sy: 1, ax: c.x + c.w, ay: c.y },
+      { x: (c.x + c.w) * k, y: (c.y + c.h) * k, sx: 1, sy: 1, ax: c.x, ay: c.y },
+    ];
+    let best: (typeof corners)[number] | null = null;
+    let bestDist = HANDLE_HIT;
+    for (const corner of corners) {
+      const d = Math.hypot(p.x - corner.x, p.y - corner.y);
+      if (d < bestDist) {
+        best = corner;
+        bestDist = d;
+      }
+    }
+    if (best) {
+      this.mode = 'resize';
+      this.sx = best.sx;
+      this.sy = best.sy;
+      this.anchorX = best.ax;
+      this.anchorY = best.ay;
+    } else if (p.x >= c.x * k && p.x <= (c.x + c.w) * k && p.y >= c.y * k && p.y <= (c.y + c.h) * k) {
+      this.mode = 'move';
+      this.lastX = p.x;
+      this.lastY = p.y;
+    } else {
+      this.mode = 'none';
+      return;
+    }
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+
+  onMove(e: PointerEvent): void {
+    const img = this.img;
+    if (!img || this.mode === 'none') {
+      return;
+    }
+    const p = this.local(e);
+    if (this.mode === 'move') {
+      const c = this.crop;
+      c.x = Math.min(img.width - c.w, Math.max(0, c.x + (p.x - this.lastX) / this.k));
+      c.y = Math.min(img.height - c.h, Math.max(0, c.y + (p.y - this.lastY) / this.k));
+      this.lastX = p.x;
+      this.lastY = p.y;
+    } else {
+      const px = p.x / this.k;
+      const py = p.y / this.k;
+      const dx = Math.max(0, this.sx * (px - this.anchorX));
+      const dy = Math.max(0, this.sy * (py - this.anchorY));
+      const roomX = this.sx < 0 ? this.anchorX : img.width - this.anchorX;
+      const roomY = this.sy < 0 ? this.anchorY : img.height - this.anchorY;
+      const maxW = Math.min(roomX, roomY * ASPECT);
+      const w = Math.min(maxW, Math.max(Math.min(this.minW, maxW), dx, dy * ASPECT));
+      const h = w / ASPECT;
+      this.crop = {
+        x: this.sx < 0 ? this.anchorX - w : this.anchorX,
+        y: this.sy < 0 ? this.anchorY - h : this.anchorY,
+        w,
+        h,
+      };
+    }
+    this.draw();
+  }
+
+  onUp(_e: PointerEvent): void {
+    this.mode = 'none';
+  }
+
+  /** Cuts out what is inside the crop box as a 4:5 JPEG and hands it to the page to upload. */
+  onSave(): void {
+    const img = this.img;
+    if (!img || this.saving) {
       return;
     }
     const out = document.createElement('canvas');
@@ -261,18 +359,19 @@ export class PhotoEditorComponent {
     out.height = OUT_H;
     const ctx = out.getContext('2d');
     if (!ctx) {
-      this.error.set("Your browser couldn't process that photo.");
-      this.picked.emit(null);
+      this.loadError.set("Your browser couldn't process that photo.");
       return;
     }
-    this.paint(ctx, OUT_W, OUT_H);
+    const c = this.crop;
+    ctx.fillStyle = '#d6e9ff';
+    ctx.fillRect(0, 0, OUT_W, OUT_H);
+    ctx.drawImage(img, c.x, c.y, c.w, c.h, 0, 0, OUT_W, OUT_H);
     out.toBlob(
       (blob) => {
         if (blob) {
-          this.picked.emit(blob);
+          this.saved.emit(blob);
         } else {
-          this.error.set("We couldn't prepare that photo.");
-          this.picked.emit(null);
+          this.loadError.set("We couldn't prepare that photo.");
         }
       },
       'image/jpeg',
