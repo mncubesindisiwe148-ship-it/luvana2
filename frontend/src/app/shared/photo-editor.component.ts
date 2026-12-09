@@ -56,8 +56,8 @@ type Mode = 'none' | 'move' | 'resize';
           ></canvas>
           <p class="hint">Drag the corners to resize · Drag inside to move</p>
         }
-        @if (error()) {
-          <p class="error" role="alert">{{ error() }}</p>
+        @if (error) {
+          <p class="error" role="alert">{{ error }}</p>
         }
 
         <div class="buttons">
