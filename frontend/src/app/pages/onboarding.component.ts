@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, Gender, Interest, Me, ProfileInput } from '../core/api.service';
@@ -245,7 +245,7 @@ const PROMPTS = [
                   type="button"
                   class="slot"
                   [class.active]="activeSlot() === i"
-                  (click)="selectSlot(i)"
+                  (click)="onSlotTap(i)"
                   [attr.aria-label]="(hasSlot(i) ? 'Photo ' : 'Add photo ') + (i + 1)"
                 >
                   @if (hasSlot(i)) {
@@ -260,12 +260,12 @@ const PROMPTS = [
               }
             </div>
 
-            <p class="slot-title">{{ hasSlot(activeSlot()) ? 'Replace photo ' : 'Add photo ' }}{{ activeSlot() + 1 }}</p>
-            <app-photo-editor #editor (picked)="onPhoto($event)" />
+            <p class="slot-title">Photo {{ activeSlot() + 1 }}{{ hasSlot(activeSlot()) ? '' : ' (empty)' }}</p>
             <div class="btn-row" [class.two]="hasSlot(activeSlot())">
-              <button type="button" class="btn" (click)="savePhoto()" [disabled]="savingPhoto() || !newPhoto()">
-                {{ savingPhoto() ? 'Saving…' : 'Save photo' }}
-              </button>
+              <label class="btn btn-ghost small pick">
+                {{ hasSlot(activeSlot()) ? 'Replace photo' : 'Choose a photo' }}
+                <input #fileInput type="file" accept="image/*" hidden (change)="onPickFile($event)" />
+              </label>
               @if (hasSlot(activeSlot())) {
                 <button type="button" class="btn btn-ghost" (click)="removePhoto()" [disabled]="deletingPhoto() || photoSlots().length <= 1">
                   {{ deletingPhoto() ? 'Removing…' : 'Remove' }}
@@ -343,6 +343,10 @@ const PROMPTS = [
           <button type="button" class="btn btn-ghost pv-close" (click)="showPreview.set(false)">Close</button>
         </div>
       </div>
+    }
+
+    @if (cropFile(); as f) {
+      <app-photo-editor [file]="f" [saving]="savingPhoto()" [error]="cropError()" (saved)="onCropSave($event)" (cancelled)="closeCrop()" />
     }
 
     @if (showScan()) {
@@ -849,6 +853,15 @@ const PROMPTS = [
         margin: 0 0 8px;
         text-align: center;
       }
+      .pick {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--navy-800);
+        border-color: var(--navy-700);
+        cursor: pointer;
+        text-align: center;
+      }
       .btn-row {
         display: grid;
         grid-template-columns: 1fr;
@@ -886,7 +899,6 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private destroyed = false;
 
-  @ViewChild('editor') editor?: PhotoEditorComponent;
 
   readonly prompts = PROMPTS;
   readonly myId = signal('');
@@ -913,7 +925,10 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   readonly verifyError = signal<string | null>(null);
   readonly deletingPhoto = signal(false);
   readonly voiceVersion = signal(0);
-  readonly newPhoto = signal<Blob | null>(null);
+  @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
+
+  readonly cropFile = signal<File | null>(null);
+  readonly cropError = signal<string | null>(null);
   readonly newVoice = signal<RecordedVoice | null>(null);
 
   readonly traitsDone = signal(false);
@@ -1156,35 +1171,52 @@ export class OnboardingComponent implements OnInit, OnDestroy {
 
   selectSlot(i: number): void {
     this.activeSlot.set(i);
-    this.editor?.reset();
-    this.newPhoto.set(null);
     this.photoError.set(null);
     this.photoOk.set(null);
   }
 
-  onPhoto(blob: Blob | null): void {
-    this.newPhoto.set(blob);
-    this.photoError.set(null);
-    this.photoOk.set(null);
+  /** Tapping an empty slot goes straight to choosing a photo; a filled slot is just selected. */
+  onSlotTap(i: number): void {
+    this.selectSlot(i);
+    if (!this.hasSlot(i)) {
+      // the picker button only exists after the slot is selected, so wait one tick
+      setTimeout(() => this.fileInput?.nativeElement.click());
+    }
   }
 
-  savePhoto(): void {
-    const photo = this.newPhoto();
-    if (!photo) {
+  /** A photo was chosen: open the pop-up where it is positioned, resized and saved. */
+  onPickFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
       return;
     }
-    const slot = this.activeSlot();
-    const wasVerified = this.verified();
     this.photoError.set(null);
     this.photoOk.set(null);
+    this.cropError.set(null);
+    this.cropFile.set(file);
+  }
+
+  closeCrop(): void {
+    if (!this.savingPhoto()) {
+      this.cropFile.set(null);
+      this.cropError.set(null);
+    }
+  }
+
+  /** Save pressed in the pop-up: upload into the selected slot, then close it. */
+  onCropSave(photo: Blob): void {
+    const slot = this.activeSlot();
+    const wasVerified = this.verified();
+    this.cropError.set(null);
     this.savingPhoto.set(true);
     this.api.uploadPhoto(photo, slot).subscribe({
       next: (me) => {
         this.savingPhoto.set(false);
+        this.cropFile.set(null);
         this.applyMe(me);
-        this.newPhoto.set(null);
         this.photoVersion.set(Date.now()); // new number = browser must fetch the new pictures
-        this.editor?.reset(); // clear the editor so only the saved photo shows
         let msg = this.nextHint(me, 'Photo saved.');
         if (!me.verified) {
           msg += wasVerified
@@ -1195,7 +1227,7 @@ export class OnboardingComponent implements OnInit, OnDestroy {
       },
       error: (e) => {
         this.savingPhoto.set(false);
-        this.photoError.set(errorInfo(e).message);
+        this.cropError.set(errorInfo(e).message);
       },
     });
   }
@@ -1212,8 +1244,6 @@ export class OnboardingComponent implements OnInit, OnDestroy {
         this.deletingPhoto.set(false);
         this.applyMe(me);
         this.photoVersion.set(Date.now());
-        this.editor?.reset();
-        this.newPhoto.set(null);
         this.photoOk.set('Photo removed.');
       },
       error: (e) => {
