@@ -31,7 +31,7 @@ async function loadConfig(): Promise<void> {
   }
 }
 
-/** Why the last health check failed (shown on the loading screen after a while, to help with setup). */
+/** Why the last health check failed. Only written to the browser console, never shown on screen. */
 let lastProblem = '';
 
 async function backendIsAwake(): Promise<boolean> {
@@ -65,22 +65,10 @@ async function backendIsAwake(): Promise<boolean> {
     return false;
   } finally {
     clearTimeout(timer);
+    if (lastProblem) {
+      console.warn('[Luvana] ' + lastProblem);
+    }
   }
-}
-
-function showDetail(text: string): void {
-  const splash = document.getElementById('splash');
-  if (!splash || !text) {
-    return;
-  }
-  let el = document.getElementById('splash-detail');
-  if (!el) {
-    el = document.createElement('p');
-    el.id = 'splash-detail';
-    el.style.cssText = 'max-width:340px;margin:0;font-size:12px;line-height:1.5;opacity:.75;word-break:break-word';
-    splash.appendChild(el);
-  }
-  el.textContent = text;
 }
 
 async function waitForBackend(): Promise<boolean> {
@@ -92,9 +80,6 @@ async function waitForBackend(): Promise<boolean> {
     if (Date.now() - started > 6_000) {
       setMessage('Waking up Luvana… this can take up to a minute the first time.');
     }
-    if (Date.now() - started > 25_000) {
-      showDetail(lastProblem);
-    }
     await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
   return false;
@@ -102,7 +87,6 @@ async function waitForBackend(): Promise<boolean> {
 
 function showRetry(): void {
   setMessage("Luvana is taking longer than usual to wake up.");
-  showDetail(lastProblem);
   const splash = document.getElementById('splash');
   if (splash && !splash.querySelector('button')) {
     const button = document.createElement('button');

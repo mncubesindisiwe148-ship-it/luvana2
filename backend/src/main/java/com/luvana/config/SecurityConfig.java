@@ -27,11 +27,12 @@ public class SecurityConfig {
 
     private static final String CSP = String.join("; ",
             "default-src 'self'",
-            "script-src 'self'",
+            "script-src 'self' https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.gstatic.com https://*.adtrafficquality.google https://www.googletagservices.com https://partner.googleadservices.com",
             "style-src 'self' 'unsafe-inline'",
-            "img-src 'self' data: blob:",
+            "img-src 'self' data: blob: https:",
             "media-src 'self' blob:",
-            "connect-src 'self'",
+            "connect-src 'self' https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google",
+            "frame-src https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.googlesyndication.com https://*.google.com https://*.adtrafficquality.google",
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'");

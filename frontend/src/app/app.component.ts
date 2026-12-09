@@ -4,11 +4,13 @@ import { filter } from 'rxjs';
 import { AuthService } from './core/auth.service';
 import { NotificationsService } from './core/notifications.service';
 import { LogoComponent } from './shared/logo.component';
+import { AdBannerComponent } from './shared/ad-banner.component';
+import { AD_SLOT } from './core/ads.config';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, LogoComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LogoComponent, AdBannerComponent],
   template: `
     <header class="nav">
       <div class="container nav-inner">
@@ -36,10 +38,14 @@ import { LogoComponent } from './shared/logo.component';
         }
       </div>
     </header>
-    <main [class.no-tabbar]="chatMode()">
+    <main [class.no-tabbar]="chatMode()" [class.has-ad]="showAd()">
       <router-outlet />
     </main>
     <footer class="footer">Luvana · hear who you're falling for</footer>
+
+    @if (showAd()) {
+      <app-ad-banner />
+    }
 
     @if (auth.me(); as me) {
       @if (me.profileComplete && !chatMode()) {
@@ -81,6 +87,12 @@ export class AppComponent implements OnInit, OnDestroy {
   private router = inject(Router);
 
   readonly chatMode = signal(false);
+
+  /** The banner shows for signed-in members on every page except chat, so it never sits by the typing box. */
+  showAd(): boolean {
+    const me = this.auth.me();
+    return AD_SLOT !== '' && !!me && me.profileComplete && !this.chatMode();
+  }
   private timer: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
