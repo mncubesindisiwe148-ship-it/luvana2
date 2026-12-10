@@ -5,13 +5,15 @@ import { errorInfo } from '../core/errors';
 import { NotificationsService } from '../core/notifications.service';
 import { PhotoComponent } from '../shared/photo.component';
 import { PhotoGalleryComponent } from '../shared/photo-gallery.component';
+import { ProfileFactsComponent } from '../shared/profile-facts.component';
+import { KmPipe } from '../shared/km.pipe';
 import { VoicePlayerComponent } from '../shared/voice-player.component';
 import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 
 @Component({
   selector: 'app-matches',
   standalone: true,
-  imports: [RouterLink, PhotoComponent, PhotoGalleryComponent, VoicePlayerComponent, VerifiedBadgeComponent],
+  imports: [KmPipe, RouterLink, PhotoComponent, PhotoGalleryComponent, ProfileFactsComponent, VoicePlayerComponent, VerifiedBadgeComponent],
   styles: [
     `
       .hint {
@@ -48,8 +50,6 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
       }
       .profile-modal {
         text-align: left;
-        max-height: 92vh;
-        max-height: 92dvh;
         overflow-y: auto;
       }
       .pm-name {
@@ -119,11 +119,11 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
                 [attr.aria-label]="'View profile of ' + m.firstName"
                 (click)="openProfile($event, m)"
                 (keydown.enter)="openProfile($event, m)">
-                <app-photo [userId]="m.id" [initial]="m.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + m.firstName" [round]="true" ratio="1 / 1" />
+                <app-photo [userId]="m.id" [initial]="m.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + m.firstName" [round]="true" [matched]="true" ratio="1 / 1" />
               </div>
               <div class="grow">
                 <strong>{{ m.firstName }}, {{ m.age }}@if (m.verified) {<app-verified-badge [size]="18" />}</strong>
-                <span>{{ m.city }}</span>
+                <span>{{ m.distanceKm | km }}</span>
               </div>
               @if (m.unread > 0) {
                 <span class="badge inline">+{{ m.unread > 99 ? 99 : m.unread }}</span>
@@ -136,7 +136,7 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
     </div>
 
     @if (profileOpen()) {
-      <div class="overlay" role="dialog" aria-modal="true" aria-label="Profile" (click)="closeProfile()">
+      <div class="overlay soft" role="dialog" aria-modal="true" aria-label="Profile" (click)="closeProfile()">
         <div class="panel modal profile-modal" (click)="$event.stopPropagation()">
           @if (profileLoading()) {
             <p class="muted-dark">Loading profile…</p>
@@ -144,15 +144,19 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
             <p class="error" role="alert">{{ profileError() }}</p>
           } @else {
           @if (profile(); as c) {
-            <app-photo-gallery [userId]="c.id" [slots]="c.photoSlots" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="4 / 5" />
+            <app-photo-gallery [userId]="c.id" [slots]="c.photoSlots" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="16 / 10" fit="contain" [matched]="true" />
             <h2 class="pm-name">{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
-            <p class="pm-city">{{ c.city }}</p>
+            <p class="pm-city">{{ c.distanceKm | km }}</p>
             <app-voice-player [userId]="c.id" [seconds]="c.voiceDurationSeconds" />
             <div class="prompt">
               <small>{{ c.promptQuestion }}</small>
               <p>{{ c.promptAnswer }}</p>
             </div>
-            <p class="bio">{{ c.bio }}</p>
+            <app-profile-facts [facts]="c" />
+            <div class="about">
+              <small>About {{ c.firstName }}</small>
+              <p>{{ c.bio }}</p>
+            </div>
           }
           }
           <div class="cta">

@@ -65,6 +65,9 @@ const PROMPTS = [
           </button>
         </div>
 
+        @if (photoFlagged()) {
+          <p class="error" role="alert">One of your photos looks like adult content, so your profile is hidden. Luvana is for photos that show you, fully clothed. Replace it in the Photos tab and your profile goes live again.</p>
+        }
         @if (!complete()) {
           <p class="note">Finish all four tabs to go live. Each one saves on its own.</p>
         } @else {
@@ -166,7 +169,7 @@ const PROMPTS = [
 
             <div class="field">
               <label for="height">Height</label>
-              <select id="height" name="height" class="select" [(ngModel)]="traits.heightCm">
+              <select id="height" name="height" class="select" [(ngModel)]="traits.heightCm" [disabled]="bodyLocked()">
                 <option [ngValue]="null" disabled>Choose your height</option>
                 @for (h of heights; track h) {
                   <option [ngValue]="h">{{ h }} cm</option>
@@ -178,13 +181,19 @@ const PROMPTS = [
               <span class="lbl">Skin tone</span>
               <div class="tones" role="radiogroup" aria-label="Skin tone">
                 @for (t of skinTones; track t.code) {
-                  <button type="button" class="tone" role="radio" [class.on]="traits.skinTone === t.code" [attr.aria-checked]="traits.skinTone === t.code" (click)="traits.skinTone = t.code">
+                  <button type="button" class="tone" role="radio" [class.on]="traits.skinTone === t.code" [attr.aria-checked]="traits.skinTone === t.code" [disabled]="bodyLocked()" (click)="traits.skinTone = t.code">
                     <span class="swatch" [style.background]="t.color"></span>
                     <span class="tone-name">{{ t.label }}</span>
                   </button>
                 }
               </div>
             </div>
+
+            @if (bodyLocked()) {
+              <p class="locked-note">🔒 Height and skin tone can't be changed once saved.</p>
+            } @else {
+              <p class="locked-note">Choose carefully: height and skin tone are locked after you save.</p>
+            }
 
             <div class="group">
               <span class="lbl">Looking for</span>
@@ -550,6 +559,21 @@ const PROMPTS = [
         border-color: var(--navy-800);
         background: rgba(29, 79, 145, 0.1);
       }
+      .locked-note {
+        margin: -4px 0 14px;
+        font-size: 0.82rem;
+        color: var(--navy-600);
+      }
+      .select:disabled,
+      .tone:disabled {
+        cursor: not-allowed;
+      }
+      .select:disabled {
+        opacity: 0.75;
+      }
+      .tone:disabled:not(.on) {
+        opacity: 0.45;
+      }
       .intents {
         display: flex;
         flex-wrap: wrap;
@@ -903,6 +927,7 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   readonly prompts = PROMPTS;
   readonly myId = signal('');
   readonly complete = signal(false);
+  readonly photoFlagged = signal(false);
   readonly locked = signal(false);
   readonly detailsDone = signal(false);
   readonly hasPhoto = signal(false);
@@ -932,6 +957,8 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   readonly newVoice = signal<RecordedVoice | null>(null);
 
   readonly traitsDone = signal(false);
+  /** Height and skin tone cannot be edited once they have been saved. */
+  readonly bodyLocked = signal(false);
   readonly savingTraits = signal(false);
   readonly traitsError = signal<string | null>(null);
   readonly traitsOk = signal<string | null>(null);
@@ -1015,13 +1042,23 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   }
 
   /** Refreshes the status flags from the server's view of the profile (does not touch the form). */
+  /** null until the first profile has been loaded, so opening an already-finished profile never redirects. */
+  private seenComplete: boolean | null = null;
+
   private applyMe(me: Me): void {
     this.auth.me.set(me);
+    // The moment the last required step is saved, take the person to Discover.
+    if (this.seenComplete === false && me.profileComplete) {
+      setTimeout(() => this.router.navigateByUrl('/discover'), 1200);
+    }
+    this.seenComplete = me.profileComplete;
     this.complete.set(me.profileComplete);
+    this.photoFlagged.set(!!me.photoFlagged);
     this.locked.set(!!me.birthDate && !!me.gender);
     this.detailsDone.set(
       !!(me.firstName && me.birthDate && me.gender && me.interestedIn && me.city && me.bio && me.promptAnswer),
     );
+    this.bodyLocked.set(!!(me.heightCm && me.skinTone));
     this.traitsDone.set(
       !!(me.heightCm && me.skinTone && me.intention && (me.interests?.length ?? 0) >= MIN_INTERESTS),
     );
@@ -1326,7 +1363,7 @@ export class OnboardingComponent implements OnInit, OnDestroy {
           next: (r) => {
             this.locating.set(false);
             this.form.city = r.city;
-            this.locationMsg.set('Location found. You can edit the city name if you like.');
+            this.locationMsg.set('Location saved. People will see how far away you are in km, never your exact spot.');
           },
           error: (e) => {
             this.locating.set(false);
