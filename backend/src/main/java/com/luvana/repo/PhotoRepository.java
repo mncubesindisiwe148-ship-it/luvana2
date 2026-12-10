@@ -16,6 +16,8 @@ public interface PhotoRepository extends JpaRepository<Photo, PhotoId> {
 
     boolean existsByUserId(UUID userId);
 
+    boolean existsByUserIdAndFlaggedTrue(UUID userId);
+
     /** Slot numbers a user has filled, lowest first. The lowest one is the main photo. */
     @Query("select p.slot from Photo p where p.userId = :userId order by p.slot")
     List<Integer> slots(@Param("userId") UUID userId);

@@ -66,7 +66,7 @@ public final class Dtos {
             String city, String bio, String promptQuestion, String promptAnswer,
             boolean hasVoice, Integer voiceDurationSeconds, boolean hasPhoto, List<Integer> photoSlots,
             boolean verified, Integer heightCm, String skinTone, String intention, List<String> interests,
-            boolean profileComplete) {
+            boolean profileComplete, boolean photoFlagged) {
     }
 
     public record AuthResponse(String token, MeResponse me) {

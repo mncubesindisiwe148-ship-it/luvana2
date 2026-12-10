@@ -26,6 +26,7 @@ export interface Me {
   photoSlots: number[];
   verified: boolean;
   profileComplete: boolean;
+  photoFlagged: boolean;
 }
 
 export interface AuthResponse {

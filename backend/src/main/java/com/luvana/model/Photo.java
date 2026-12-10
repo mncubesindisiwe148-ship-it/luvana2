@@ -31,6 +31,17 @@ public class Photo {
     @Column(nullable = false)
     private Instant updatedAt = Instant.now();
 
+    @Column(nullable = false)
+    private boolean flagged = false;
+
+    public boolean isFlagged() {
+        return flagged;
+    }
+
+    public void setFlagged(boolean flagged) {
+        this.flagged = flagged;
+    }
+
     public UUID getUserId() {
         return userId;
     }

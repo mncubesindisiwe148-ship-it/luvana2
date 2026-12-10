@@ -42,9 +42,11 @@ public class ProfileService {
     private final PhotoRepository photos;
     private final PasswordEncoder encoder;
     private final FaceVerificationService faces;
+    private final ModerationService moderation;
 
     public ProfileService(UserRepository users, VoiceNoteRepository voices, PhotoRepository photos,
-                          PasswordEncoder encoder, FaceVerificationService faces) {
+                          PasswordEncoder encoder, FaceVerificationService faces, ModerationService moderation) {
+        this.moderation = moderation;
         this.users = users;
         this.voices = voices;
         this.photos = photos;
@@ -68,7 +70,7 @@ public class ProfileService {
                 u.getInterestedIn(), u.getCity(), u.getBio(), u.getPromptQuestion(), u.getPromptAnswer(),
                 duration != null, duration, !slots.isEmpty(), slots, u.isVerified(),
                 u.getHeightCm(), u.getSkinTone(), u.getIntention(), Traits.split(u.getInterests()),
-                u.isProfileComplete());
+                u.isProfileComplete(), photos.existsByUserIdAndFlaggedTrue(u.getId()));
     }
 
     public MeResponse me(UUID id) {
@@ -214,6 +216,7 @@ public class ProfileService {
         p.setSlot(slot);
         p.setContentType(type);
         p.setData(bytes);
+        p.setFlagged(moderation.isAdult(bytes));
         p.setUpdatedAt(Instant.now());
         photos.save(p);
 
@@ -332,7 +335,8 @@ public class ProfileService {
                 && notBlank(u.getPromptQuestion()) && notBlank(u.getPromptAnswer())
                 && u.getHeightCm() != null && notBlank(u.getSkinTone()) && notBlank(u.getIntention())
                 && Traits.split(u.getInterests()).size() >= Traits.MIN_INTERESTS;
-        u.setProfileComplete(fields && photos.existsByUserId(u.getId()) && voices.existsById(u.getId()));
+        u.setProfileComplete(fields && photos.existsByUserId(u.getId()) && voices.existsById(u.getId())
+                && !photos.existsByUserIdAndFlaggedTrue(u.getId()));
     }
 
     private static boolean notBlank(String s) {

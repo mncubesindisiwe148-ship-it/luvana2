@@ -65,6 +65,9 @@ const PROMPTS = [
           </button>
         </div>
 
+        @if (photoFlagged()) {
+          <p class="error" role="alert">One of your photos looks like adult content, so your profile is hidden. Luvana is for photos that show you, fully clothed. Replace it in the Photos tab and your profile goes live again.</p>
+        }
         @if (!complete()) {
           <p class="note">Finish all four tabs to go live. Each one saves on its own.</p>
         } @else {
@@ -924,6 +927,7 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   readonly prompts = PROMPTS;
   readonly myId = signal('');
   readonly complete = signal(false);
+  readonly photoFlagged = signal(false);
   readonly locked = signal(false);
   readonly detailsDone = signal(false);
   readonly hasPhoto = signal(false);
@@ -1049,6 +1053,7 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     }
     this.seenComplete = me.profileComplete;
     this.complete.set(me.profileComplete);
+    this.photoFlagged.set(!!me.photoFlagged);
     this.locked.set(!!me.birthDate && !!me.gender);
     this.detailsDone.set(
       !!(me.firstName && me.birthDate && me.gender && me.interestedIn && me.city && me.bio && me.promptAnswer),
