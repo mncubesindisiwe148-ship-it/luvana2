@@ -855,6 +855,12 @@ const PROMPTS = [
       .slot.active {
         border-color: var(--navy-700);
       }
+      /* the photo must fill the whole slot (a bare custom element would shrink to nothing inside the grid) */
+      .slot app-photo {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
       .slot .plus {
         font-size: 1.8rem;
         line-height: 1;
@@ -1363,7 +1369,7 @@ export class OnboardingComponent implements OnInit, OnDestroy {
           next: (r) => {
             this.locating.set(false);
             this.form.city = r.city;
-            this.locationMsg.set('Location found. You can edit the city name if you like.');
+            this.locationMsg.set('Location saved. People will see how far away you are in km, never your exact spot.');
           },
           error: (e) => {
             this.locating.set(false);
