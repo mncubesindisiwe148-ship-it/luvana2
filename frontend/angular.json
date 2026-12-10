@@ -26,6 +26,7 @@
               { "glob": "config.json", "input": "src", "output": "/" },
               { "glob": "*", "input": "src/icons", "output": "/icons" },
               { "glob": "ads.txt", "input": "src", "output": "/" },
+              { "glob": "*.webp", "input": "src/screens", "output": "/screens" },
               { "glob": "*.html", "input": "src/legal", "output": "/" },
               { "glob": "assetlinks.json", "input": "src/well-known", "output": "/.well-known" }
             ],

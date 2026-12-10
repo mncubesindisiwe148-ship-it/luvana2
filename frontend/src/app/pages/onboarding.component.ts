@@ -166,7 +166,7 @@ const PROMPTS = [
 
             <div class="field">
               <label for="height">Height</label>
-              <select id="height" name="height" class="select" [(ngModel)]="traits.heightCm">
+              <select id="height" name="height" class="select" [(ngModel)]="traits.heightCm" [disabled]="bodyLocked()">
                 <option [ngValue]="null" disabled>Choose your height</option>
                 @for (h of heights; track h) {
                   <option [ngValue]="h">{{ h }} cm</option>
@@ -178,13 +178,19 @@ const PROMPTS = [
               <span class="lbl">Skin tone</span>
               <div class="tones" role="radiogroup" aria-label="Skin tone">
                 @for (t of skinTones; track t.code) {
-                  <button type="button" class="tone" role="radio" [class.on]="traits.skinTone === t.code" [attr.aria-checked]="traits.skinTone === t.code" (click)="traits.skinTone = t.code">
+                  <button type="button" class="tone" role="radio" [class.on]="traits.skinTone === t.code" [attr.aria-checked]="traits.skinTone === t.code" [disabled]="bodyLocked()" (click)="traits.skinTone = t.code">
                     <span class="swatch" [style.background]="t.color"></span>
                     <span class="tone-name">{{ t.label }}</span>
                   </button>
                 }
               </div>
             </div>
+
+            @if (bodyLocked()) {
+              <p class="locked-note">🔒 Height and skin tone can't be changed once saved.</p>
+            } @else {
+              <p class="locked-note">Choose carefully: height and skin tone are locked after you save.</p>
+            }
 
             <div class="group">
               <span class="lbl">Looking for</span>
@@ -549,6 +555,21 @@ const PROMPTS = [
       .tone.on {
         border-color: var(--navy-800);
         background: rgba(29, 79, 145, 0.1);
+      }
+      .locked-note {
+        margin: -4px 0 14px;
+        font-size: 0.82rem;
+        color: var(--navy-600);
+      }
+      .select:disabled,
+      .tone:disabled {
+        cursor: not-allowed;
+      }
+      .select:disabled {
+        opacity: 0.75;
+      }
+      .tone:disabled:not(.on) {
+        opacity: 0.45;
       }
       .intents {
         display: flex;
@@ -932,6 +953,8 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   readonly newVoice = signal<RecordedVoice | null>(null);
 
   readonly traitsDone = signal(false);
+  /** Height and skin tone cannot be edited once they have been saved. */
+  readonly bodyLocked = signal(false);
   readonly savingTraits = signal(false);
   readonly traitsError = signal<string | null>(null);
   readonly traitsOk = signal<string | null>(null);
@@ -1030,6 +1053,7 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     this.detailsDone.set(
       !!(me.firstName && me.birthDate && me.gender && me.interestedIn && me.city && me.bio && me.promptAnswer),
     );
+    this.bodyLocked.set(!!(me.heightCm && me.skinTone));
     this.traitsDone.set(
       !!(me.heightCm && me.skinTone && me.intention && (me.interests?.length ?? 0) >= MIN_INTERESTS),
     );
