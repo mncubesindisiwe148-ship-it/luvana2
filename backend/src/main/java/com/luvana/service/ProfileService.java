@@ -122,8 +122,16 @@ public class ProfileService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_INTERESTS", "Pick 3 to 8 interests from the list.");
         }
         User u = load(id);
-        u.setHeightCm(r.heightCm());
-        u.setSkinTone(r.skinTone());
+        // Height and skin tone are fixed once they have been saved. Interests and "looking for" can change.
+        boolean locked = u.getHeightCm() != null && u.getSkinTone() != null && !u.getSkinTone().isBlank();
+        if (locked && (!u.getHeightCm().equals(r.heightCm()) || !u.getSkinTone().equals(r.skinTone()))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "TRAITS_LOCKED",
+                    "Your height and skin tone can't be changed once they are saved.");
+        }
+        if (!locked) {
+            u.setHeightCm(r.heightCm());
+            u.setSkinTone(r.skinTone());
+        }
         u.setIntention(r.intention());
         u.setInterests(Traits.join(interests));
         refreshComplete(u);
