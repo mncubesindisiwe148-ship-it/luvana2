@@ -1,0 +1,69 @@
+# Render Blueprint: two free services.
+#  1. luvana      - the Spring Boot backend (Docker). It sleeps after 15 minutes without visits.
+#  2. luvana-web  - the Angular website as a static site. It never sleeps, so people always see the
+#                   Luvana loading screen while the backend wakes up.
+# The database lives on Neon (free Postgres, no expiry) and email goes out through Brevo (free API).
+services:
+  - type: web
+    name: luvana
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL          # Neon connection string (direct, not pooled)
+        sync: false
+      - key: JWT_SECRET            # generated once by Render
+        generateValue: true
+      - key: BREVO_API_KEY         # Brevo API key (v3)
+        sync: false
+      - key: MAIL_FROM_EMAIL       # a sender address verified in Brevo
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: Luvana
+      - key: FACEPP_API_KEY        # Face++ free key, for the face-scan "verified" badge
+        sync: false
+      - key: FACEPP_API_SECRET     # Face++ free secret
+        sync: false
+      - key: SIGHTENGINE_USER      # Sightengine free API user, for the adult-photo check
+        sync: false
+      - key: SIGHTENGINE_SECRET    # Sightengine free API secret
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS  # the static site's address, e.g. https://luvana-web.onrender.com
+        sync: false
+      - key: FRONTEND_URL          # same address as the static site
+        sync: false
+      - key: DEV_RETURN_CODE       # must stay false in production
+        value: "false"
+      - key: DB_POOL_SIZE
+        value: "4"
+
+  - type: web
+    name: luvana-web
+    runtime: static
+    buildCommand: "cd frontend && npm install && npm run build && printf '{\"apiBase\":\"%s\"}' \"$API_BASE\" > dist/luvana/browser/config.json"
+    staticPublishPath: frontend/dist/luvana/browser
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: API_BASE              # the backend's address, e.g. https://luvana.onrender.com
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self' https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.gstatic.com https://*.adtrafficquality.google https://www.googletagservices.com https://partner.googleadservices.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' https://*.onrender.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://*.doubleclick.net https://*.adtrafficquality.google; frame-src https://googleads.g.doubleclick.net https://*.doubleclick.net https://*.googlesyndication.com https://*.google.com https://*.adtrafficquality.google; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+      - path: /*
+        name: Referrer-Policy
+        value: same-origin
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+      - path: /config.json
+        name: Cache-Control
+        value: no-cache
