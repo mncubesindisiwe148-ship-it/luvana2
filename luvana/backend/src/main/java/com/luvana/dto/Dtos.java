@@ -3,6 +3,8 @@ package com.luvana.dto;
 import com.luvana.model.Gender;
 import com.luvana.model.Interest;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Past;
@@ -41,6 +43,17 @@ public final class Dtos {
     public record ResendRequest(@NotBlank(message = "Email is required") String email) {
     }
 
+    public record ForgotRequest(@NotBlank(message = "Email is required") String email) {
+    }
+
+    public record ResetRequest(
+            @NotBlank(message = "Email is required") String email,
+            @NotBlank(message = "Enter the 6-digit code")
+            @Pattern(regexp = "\\d{6}", message = "Enter the 6-digit code") String code,
+            @NotBlank(message = "Password is required")
+            @Size(min = 8, max = 72, message = "Password must be 8 to 72 characters") String newPassword) {
+    }
+
     /** devCode is only ever filled in local development when no email provider is configured. */
     public record RegisterResponse(String email, String devCode) {
     }
@@ -52,8 +65,8 @@ public final class Dtos {
             UUID id, String email, String firstName, LocalDate birthDate, Gender gender, Interest interestedIn,
             String city, String bio, String promptQuestion, String promptAnswer,
             boolean hasVoice, Integer voiceDurationSeconds, boolean hasPhoto, List<Integer> photoSlots,
-            boolean verified, boolean premium, Instant premiumUntil, Integer likesLeftToday,
-            boolean profileComplete) {
+            boolean verified, Integer heightCm, String skinTone, String intention, List<String> interests,
+            boolean profileComplete, boolean photoFlagged) {
     }
 
     public record AuthResponse(String token, MeResponse me) {
@@ -70,19 +83,33 @@ public final class Dtos {
             @NotBlank(message = "Answer your prompt") @Size(max = 300, message = "Prompt answer is too long (max 300)") String promptAnswer) {
     }
 
+    public record TraitsRequest(
+            @NotNull(message = "Choose your height")
+            @Min(value = 140, message = "Choose your height") @Max(value = 220, message = "Choose your height") Integer heightCm,
+            @NotBlank(message = "Choose your skin tone") String skinTone,
+            @NotBlank(message = "Choose what you're looking for") String intention,
+            @NotNull(message = "Pick 3 to 8 interests")
+            @Size(min = 3, max = 8, message = "Pick 3 to 8 interests") List<String> interests) {
+    }
+
     public record CardResponse(
-            UUID id, String firstName, int age, String city, String bio,
+            UUID id, String firstName, int age, Integer distanceKm, String bio,
             String promptQuestion, String promptAnswer, Integer voiceDurationSeconds,
-            List<Integer> photoSlots, boolean verified) {
+            List<Integer> photoSlots, boolean verified, Integer heightCm, String skinTone, String intention,
+            List<String> interests) {
+    }
+
+    /** state is IDLE, WAITING or MATCHED; partner is only set when MATCHED. */
+    public record SurpriseResponse(String state, CardResponse partner) {
     }
 
     public record SwipeRequest(boolean liked) {
     }
 
-    public record SwipeResponse(boolean matched, UUID userId, String firstName, Integer likesLeft) {
+    public record SwipeResponse(boolean matched, UUID userId, String firstName) {
     }
 
-    public record MatchResponse(UUID id, String firstName, int age, String city, int unread, boolean verified) {
+    public record MatchResponse(UUID id, String firstName, int age, Integer distanceKm, int unread, boolean verified) {
     }
 
     public record NotificationsResponse(int likes, int matches) {
@@ -101,7 +128,4 @@ public final class Dtos {
     public record MessageDto(UUID id, UUID senderId, String body, Instant createdAt) {
     }
 
-    /** What the browser needs to send the person to PayFast's secure payment page. */
-    public record CheckoutResponse(String action, java.util.Map<String, String> fields) {
-    }
 }
