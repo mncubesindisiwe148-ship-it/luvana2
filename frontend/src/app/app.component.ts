@@ -31,6 +31,7 @@ import { AD_SLOT } from './core/ads.config';
                   <span class="badge">{{ badge(notif.matches()) }}</span>
                 }
               </a>
+              <a routerLink="/surprise" routerLinkActive="active">Surprise</a>
             }
             <a routerLink="/profile" routerLinkActive="active">Profile</a>
             <button type="button" class="link-btn" (click)="auth.logout()">Log out</button>
@@ -71,6 +72,10 @@ import { AD_SLOT } from './core/ads.config';
               }
             </span>
             <span>Matches</span>
+          </a>
+          <a routerLink="/surprise" routerLinkActive="active">
+            <span class="tab-icon" aria-hidden="true">🎁</span>
+            <span>Surprise</span>
           </a>
           <a routerLink="/profile" routerLinkActive="active">
             <span class="tab-icon" aria-hidden="true">👤</span>

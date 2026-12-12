@@ -56,7 +56,7 @@ export interface Card {
   id: string;
   firstName: string;
   age: number;
-  city: string;
+  distanceKm: number | null;
   bio: string;
   promptQuestion: string;
   promptAnswer: string;
@@ -79,9 +79,16 @@ export interface MatchItem {
   id: string;
   firstName: string;
   age: number;
-  city: string;
+  distanceKm: number | null;
   unread: number;
   verified: boolean;
+}
+
+export type SurpriseState = 'IDLE' | 'WAITING' | 'MATCHED';
+
+export interface SurpriseResult {
+  state: SurpriseState;
+  partner: Card | null;
 }
 
 export interface Notifications {
@@ -185,6 +192,18 @@ export class ApiService {
     return this.http.get<{ city: string }>('/api/location/reverse', {
       params: { lat: String(lat), lon: String(lon) },
     });
+  }
+
+  surpriseStatus(): Observable<SurpriseResult> {
+    return this.http.get<SurpriseResult>('/api/surprise/status');
+  }
+
+  surpriseJoin(): Observable<SurpriseResult> {
+    return this.http.post<SurpriseResult>('/api/surprise/join', {});
+  }
+
+  surpriseCancel(): Observable<void> {
+    return this.http.post<void>('/api/surprise/cancel', {});
   }
 
   likes(): Observable<Card[]> {

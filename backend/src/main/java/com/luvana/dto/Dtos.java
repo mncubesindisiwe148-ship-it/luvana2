@@ -93,10 +93,14 @@ public final class Dtos {
     }
 
     public record CardResponse(
-            UUID id, String firstName, int age, String city, String bio,
+            UUID id, String firstName, int age, Integer distanceKm, String bio,
             String promptQuestion, String promptAnswer, Integer voiceDurationSeconds,
             List<Integer> photoSlots, boolean verified, Integer heightCm, String skinTone, String intention,
             List<String> interests) {
+    }
+
+    /** state is IDLE, WAITING or MATCHED; partner is only set when MATCHED. */
+    public record SurpriseResponse(String state, CardResponse partner) {
     }
 
     public record SwipeRequest(boolean liked) {
@@ -105,7 +109,7 @@ public final class Dtos {
     public record SwipeResponse(boolean matched, UUID userId, String firstName) {
     }
 
-    public record MatchResponse(UUID id, String firstName, int age, String city, int unread, boolean verified) {
+    public record MatchResponse(UUID id, String firstName, int age, Integer distanceKm, int unread, boolean verified) {
     }
 
     public record NotificationsResponse(int likes, int matches) {

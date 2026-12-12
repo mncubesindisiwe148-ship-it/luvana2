@@ -53,6 +53,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/matches.component').then((m) => m.MatchesComponent),
   },
   {
+    path: 'surprise',
+    canActivate: [authGuard, completeGuard],
+    loadComponent: () => import('./pages/surprise.component').then((m) => m.SurpriseComponent),
+  },
+  {
     path: 'chat/:id',
     canActivate: [authGuard, completeGuard],
     loadComponent: () => import('./pages/chat.component').then((m) => m.ChatComponent),
