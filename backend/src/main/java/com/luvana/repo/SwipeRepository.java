@@ -16,6 +16,10 @@ public interface SwipeRepository extends JpaRepository<Swipe, UUID> {
 
     boolean existsByFromUserIdAndToUserIdAndLikedTrue(UUID fromUserId, UUID toUserId);
 
+    /** How many likes each of these people has received: rows of {userId, count}. */
+    @Query("select s.toUserId, count(s) from Swipe s where s.liked = true and s.toUserId in :ids group by s.toUserId")
+    List<Object[]> likeCounts(@Param("ids") java.util.Collection<UUID> ids);
+
     /** People who liked me and whom I have not answered yet (newest first). */
     @Query("""
             select s from Swipe s

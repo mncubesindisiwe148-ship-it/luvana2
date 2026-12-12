@@ -5,112 +5,122 @@ import com.luvana.dto.Dtos.SurpriseResponse;
 import com.luvana.model.Gender;
 import com.luvana.model.Interest;
 import com.luvana.model.Swipe;
-import com.luvana.model.SurpriseEntry;
+import com.luvana.model.SurpriseLog;
 import com.luvana.model.User;
-import com.luvana.repo.SurpriseRepository;
+import com.luvana.repo.SurpriseLogRepository;
 import com.luvana.repo.SwipeRepository;
 import com.luvana.repo.UserRepository;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * "Surprise me": everyone who taps the button joins a line. The first compatible stranger already waiting is
- * paired with them at random and the two become a match straight away (a like in each direction). If nobody is
- * waiting yet, the person waits (up to 10 minutes) and finds out through the status call.
+ * "Surprise me": people who switch it on can be picked. Tapping the button pairs you straight away with a random
+ * stranger from that group, and the two of you become a match. You can start {@value #DAILY_LIMIT} surprises in
+ * any 24 hours. People who have received no likes yet are picked more often, so new profiles get noticed.
  */
 @Service
 public class SurpriseService {
 
-    static final Duration WAIT = Duration.ofMinutes(10);
+    public static final int DAILY_LIMIT = 3;
+    private static final int POOL = 60;
+    private static final int NEWCOMER_WEIGHT = 4;
 
     private final UserRepository users;
     private final SwipeRepository swipes;
-    private final SurpriseRepository queue;
+    private final SurpriseLogRepository log;
     private final SocialService social;
 
-    public SurpriseService(UserRepository users, SwipeRepository swipes, SurpriseRepository queue,
+    public SurpriseService(UserRepository users, SwipeRepository swipes, SurpriseLogRepository log,
                            SocialService social) {
         this.users = users;
         this.swipes = swipes;
-        this.queue = queue;
+        this.log = log;
         this.social = social;
+    }
+
+    @Transactional(readOnly = true)
+    public SurpriseResponse status(UUID meId) {
+        User me = load(meId);
+        return new SurpriseResponse("NONE", null, me.isSurpriseOptIn(), remaining(meId));
+    }
+
+    @Transactional
+    public SurpriseResponse setOptIn(UUID meId, boolean on) {
+        User me = load(meId);
+        if (on && !me.isProfileComplete()) {
+            throw incomplete();
+        }
+        me.setSurpriseOptIn(on);
+        users.save(me);
+        return new SurpriseResponse("NONE", null, on, remaining(meId));
     }
 
     @Transactional
     public SurpriseResponse join(UUID meId) {
-        User me = users.findById(meId).orElseThrow(() ->
-                new ApiException(HttpStatus.UNAUTHORIZED, "NO_USER", "Please sign in again."));
+        User me = load(meId);
         if (!me.isProfileComplete()) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "PROFILE_INCOMPLETE",
-                    "Finish your profile and record your voice note first.");
+            throw incomplete();
         }
-        if (queue.existsById(meId)) {
-            queue.deleteById(meId);
-            queue.flush();
+        if (!me.isSurpriseOptIn()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "NOT_OPTED_IN",
+                    "Switch on 'Let people surprise me' first. Surprise me only pairs people who have it on.");
+        }
+        int left = remaining(meId);
+        if (left <= 0) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "SURPRISE_LIMIT",
+                    "You've used your " + DAILY_LIMIT + " surprises for today. Try again tomorrow.");
         }
 
-        List<SurpriseEntry> candidates = new ArrayList<>(
-                queue.waiting(meId, Instant.now().minus(WAIT), PageRequest.of(0, 30)));
-        Collections.shuffle(candidates);
-        for (SurpriseEntry e : candidates) {
-            UUID otherId = e.getUserId();
-            User other = users.findById(otherId).filter(User::isProfileComplete).orElse(null);
-            if (other == null || !compatible(me, other) || haveHistory(meId, otherId)) {
-                continue;
-            }
-            if (queue.claim(otherId, meId) == 0) {
-                continue; // somebody else was paired with them a moment ago
-            }
-            like(meId, otherId);
-            like(otherId, meId);
-            swipes.flush();
-            queue.save(new SurpriseEntry(meId, otherId));
-            return new SurpriseResponse("MATCHED", social.matchProfile(meId, otherId));
+        List<User> pool = users.surpriseCandidates(meId, gendersFor(me), interestsFor(me), PageRequest.of(0, POOL));
+        User pick = pickOne(pool);
+        if (pick == null) {
+            return new SurpriseResponse("NONE", null, true, left);
         }
-        queue.save(new SurpriseEntry(meId, null));
-        return new SurpriseResponse("WAITING", null);
+        like(meId, pick.getId());
+        like(pick.getId(), meId);
+        swipes.flush();
+        log.save(new SurpriseLog(meId, pick.getId()));
+        CardResponse card = social.matchProfile(meId, pick.getId());
+        return new SurpriseResponse("MATCHED", card, true, left - 1);
     }
 
-    @Transactional
-    public SurpriseResponse status(UUID meId) {
-        SurpriseEntry e = queue.findById(meId).orElse(null);
-        if (e == null) {
-            return new SurpriseResponse("IDLE", null);
+    private int remaining(UUID meId) {
+        long used = log.countByUserIdAndCreatedAtAfter(meId, Instant.now().minus(Duration.ofHours(24)));
+        return (int) Math.max(0, DAILY_LIMIT - used);
+    }
+
+    /** Random pick where people with no likes yet are {@value #NEWCOMER_WEIGHT} times as likely. */
+    private User pickOne(List<User> pool) {
+        if (pool.isEmpty()) {
+            return null;
         }
-        if (e.getMatchedWith() != null) {
-            try {
-                CardResponse partner = social.matchProfile(meId, e.getMatchedWith());
-                return new SurpriseResponse("MATCHED", partner);
-            } catch (ApiException ex) {
-                queue.delete(e); // the match was removed or the profile is gone
-                return new SurpriseResponse("IDLE", null);
+        Map<UUID, Long> likes = new HashMap<>();
+        for (Object[] row : swipes.likeCounts(pool.stream().map(User::getId).toList())) {
+            likes.put((UUID) row[0], ((Number) row[1]).longValue());
+        }
+        double total = 0;
+        double[] weights = new double[pool.size()];
+        for (int i = 0; i < pool.size(); i++) {
+            weights[i] = likes.getOrDefault(pool.get(i).getId(), 0L) == 0 ? NEWCOMER_WEIGHT : 1;
+            total += weights[i];
+        }
+        double roll = ThreadLocalRandom.current().nextDouble() * total;
+        for (int i = 0; i < pool.size(); i++) {
+            roll -= weights[i];
+            if (roll < 0) {
+                return pool.get(i);
             }
         }
-        if (e.getJoinedAt().isBefore(Instant.now().minus(WAIT))) {
-            queue.delete(e);
-            return new SurpriseResponse("IDLE", null);
-        }
-        return new SurpriseResponse("WAITING", null);
-    }
-
-    @Transactional
-    public void cancel(UUID meId) {
-        if (queue.existsById(meId)) {
-            queue.deleteById(meId);
-        }
-    }
-
-    private boolean haveHistory(UUID a, UUID b) {
-        return swipes.findByFromUserIdAndToUserId(a, b).isPresent()
-                || swipes.findByFromUserIdAndToUserId(b, a).isPresent();
+        return pool.get(pool.size() - 1);
     }
 
     private void like(UUID from, UUID to) {
@@ -121,19 +131,29 @@ public class SurpriseService {
         swipes.save(s);
     }
 
-    /** Both people must be interested in the other's gender. */
-    private static boolean compatible(User a, User b) {
-        return wants(a.getInterestedIn(), b.getGender()) && wants(b.getInterestedIn(), a.getGender());
+    private static List<Gender> gendersFor(User me) {
+        return switch (me.getInterestedIn()) {
+            case MEN -> List.of(Gender.MAN);
+            case WOMEN -> List.of(Gender.WOMAN);
+            case EVERYONE -> List.of(Gender.values());
+        };
     }
 
-    private static boolean wants(Interest interest, Gender gender) {
-        if (interest == null || gender == null) {
-            return false;
-        }
-        return switch (interest) {
-            case MEN -> gender == Gender.MAN;
-            case WOMEN -> gender == Gender.WOMAN;
-            case EVERYONE -> true;
+    private static List<Interest> interestsFor(User me) {
+        return switch (me.getGender()) {
+            case MAN -> List.of(Interest.MEN, Interest.EVERYONE);
+            case WOMAN -> List.of(Interest.WOMEN, Interest.EVERYONE);
+            case NONBINARY -> List.of(Interest.EVERYONE);
         };
+    }
+
+    private User load(UUID id) {
+        return users.findById(id).orElseThrow(() ->
+                new ApiException(HttpStatus.UNAUTHORIZED, "NO_USER", "Please sign in again."));
+    }
+
+    private static ApiException incomplete() {
+        return new ApiException(HttpStatus.FORBIDDEN, "PROFILE_INCOMPLETE",
+                "Finish your profile and record your voice note first.");
     }
 }

@@ -1,9 +1,10 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ApiService, Card, SurpriseState } from '../core/api.service';
+import { ApiService, Card } from '../core/api.service';
 import { errorInfo } from '../core/errors';
 import { KmPipe } from '../shared/km.pipe';
 import { PhotoGalleryComponent } from '../shared/photo-gallery.component';
+import { ReportSheetComponent } from '../shared/report-sheet.component';
 import { ProfileFactsComponent } from '../shared/profile-facts.component';
 import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 import { VoicePlayerComponent } from '../shared/voice-player.component';
@@ -12,7 +13,7 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
 @Component({
   selector: 'app-surprise',
   standalone: true,
-  imports: [RouterLink, KmPipe, PhotoGalleryComponent, ProfileFactsComponent, VerifiedBadgeComponent, VoicePlayerComponent],
+  imports: [RouterLink, KmPipe, ReportSheetComponent, PhotoGalleryComponent, ProfileFactsComponent, VerifiedBadgeComponent, VoicePlayerComponent],
   template: `
     <div class="container page">
       <h1 class="center">🎁 Surprise me</h1>
@@ -23,48 +24,55 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
 
       @if (loading()) {
         <p class="muted center">Loading…</p>
-      } @else if (state() === 'MATCHED') {
-        @if (partner(); as c) {
-        <section class="panel card result">
-          <p class="kicker">It's a match! 🎉</p>
-          <app-photo-gallery [userId]="c.id" [slots]="c.photoSlots" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="16 / 10" fit="contain" [matched]="true" />
-          <h2 class="name">{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
-          <p class="far">{{ c.distanceKm | km }}</p>
-          <app-voice-player [userId]="c.id" [seconds]="c.voiceDurationSeconds" />
-          <div class="prompt">
-            <small>{{ c.promptQuestion }}</small>
-            <p>{{ c.promptAnswer }}</p>
-          </div>
-          <app-profile-facts [facts]="c" />
-          <div class="about">
-            <small>About {{ c.firstName }}</small>
-            <p>{{ c.bio }}</p>
-          </div>
-          <div class="cta">
-            <a class="btn" [routerLink]="['/chat', c.id]">Say hi</a>
-            <button type="button" class="btn btn-ghost again" (click)="again()" [disabled]="busy()">
-              {{ busy() ? 'Finding…' : 'Surprise me again' }}
-            </button>
-            <button type="button" class="btn btn-ghost again" (click)="notInterested(c.id)" [disabled]="busy()">Not interested, remove</button>
-          </div>
-        </section>
-        }
-      } @else if (state() === 'WAITING') {
-        <section class="panel card center-card">
-          <div class="pulse" aria-hidden="true">🎁</div>
-          <h2>Finding your surprise…</h2>
-          <p class="muted-dark">Waiting for someone else to tap Surprise me. This page updates by itself, and your match will also appear in Matches. You can wait up to 10 minutes.</p>
-          <button type="button" class="btn btn-ghost again" (click)="stop()" [disabled]="busy()">Stop waiting</button>
-        </section>
       } @else {
         <section class="panel card center-card">
           <div class="big" aria-hidden="true">🎁</div>
           <h2>Meet someone new</h2>
-          <p class="muted-dark">One tap and Luvana pairs you with a random stranger who is also on this tab. You become a match straight away, so you can say hello. They are someone you haven't seen before, and they like people like you.</p>
-          <button type="button" class="btn" (click)="join()" [disabled]="busy()">
+          <p class="muted-dark">One tap and Luvana pairs you with a random stranger. You become a match straight away, so you can say hello. It's someone you haven't seen before, and they like people like you.</p>
+
+          <label class="optin">
+            <input type="checkbox" [checked]="optedIn()" [disabled]="busy()" (change)="toggleOptIn($event)" />
+            <span>Let people surprise me too</span>
+          </label>
+          <p class="hint">Surprise me only pairs people who switch this on. You can switch it off any time.</p>
+
+          <button type="button" class="btn" (click)="join()" [disabled]="busy() || !optedIn() || remaining() === 0">
             {{ busy() ? 'Finding…' : 'Surprise me' }}
           </button>
+          <p class="hint">{{ remaining() }} of 3 surprises left today</p>
+
+          @if (nobody()) {
+            <p class="note-box">Nobody is available for a surprise right now. Try again a bit later.</p>
+          }
         </section>
+
+        @if (partner(); as c) {
+          <section class="panel card result">
+            <p class="kicker">It's a match! 🎉</p>
+            <app-photo-gallery [userId]="c.id" [slots]="c.photoSlots" [initial]="c.firstName.charAt(0).toUpperCase()" [alt]="'Photo of ' + c.firstName" ratio="16 / 10" fit="contain" [matched]="true" />
+            <h2 class="name">{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
+            <p class="far">{{ c.distanceKm | km }}</p>
+            <app-voice-player [userId]="c.id" [seconds]="c.voiceDurationSeconds" />
+            <div class="prompt">
+              <small>{{ c.promptQuestion }}</small>
+              <p>{{ c.promptAnswer }}</p>
+            </div>
+            <app-profile-facts [facts]="c" />
+            <div class="about">
+              <small>About {{ c.firstName }}</small>
+              <p>{{ c.bio }}</p>
+            </div>
+            <div class="cta">
+              <a class="btn" [routerLink]="['/chat', c.id]">Say hi</a>
+              <button type="button" class="btn btn-ghost again" (click)="notInterested(c.id)" [disabled]="busy()">Not interested, remove</button>
+              <button type="button" class="btn btn-ghost again" (click)="reporting.set(true)" [disabled]="busy()">Report</button>
+            </div>
+          </section>
+
+          @if (reporting()) {
+            <app-report-sheet [userId]="c.id" [name]="c.firstName" (closed)="reporting.set(false)" (done)="reported()" />
+          }
+        }
       }
     </div>
   `,
@@ -118,6 +126,34 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
         gap: 8px;
         margin-top: 14px;
       }
+      .optin {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin: 4px 0 2px;
+        font-weight: 600;
+        color: var(--navy-800);
+      }
+      .optin input {
+        width: 20px;
+        height: 20px;
+      }
+      .hint {
+        margin: 4px 0 14px;
+        font-size: 0.85rem;
+        color: var(--navy-600);
+      }
+      .note-box {
+        margin: 12px 0 0;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: #eaf5ff;
+        color: var(--navy-800);
+      }
+      .result {
+        margin-top: 16px;
+      }
       .again {
         color: var(--navy-800);
         border-color: var(--navy-700);
@@ -125,22 +161,24 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
     `,
   ],
 })
-export class SurpriseComponent implements OnInit, OnDestroy {
+export class SurpriseComponent implements OnInit {
   private api = inject(ApiService);
 
-  readonly state = signal<SurpriseState>('IDLE');
   readonly partner = signal<Card | null>(null);
+  readonly optedIn = signal(false);
+  readonly remaining = signal(3);
+  readonly nobody = signal(false);
+  readonly reporting = signal(false);
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
-
-  private timer: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
     this.api.surpriseStatus().subscribe({
       next: (r) => {
         this.loading.set(false);
-        this.apply(r.state, r.partner);
+        this.optedIn.set(r.optedIn);
+        this.remaining.set(r.remaining);
       },
       error: (e) => {
         this.loading.set(false);
@@ -149,33 +187,35 @@ export class SurpriseComponent implements OnInit, OnDestroy {
     });
   }
 
-  ngOnDestroy(): void {
-    this.stopPolling();
-  }
-
-  join(): void {
+  toggleOptIn(event: Event): void {
+    const on = (event.target as HTMLInputElement).checked;
     this.error.set(null);
     this.busy.set(true);
-    this.api.surpriseJoin().subscribe({
+    this.api.surpriseOptIn(on).subscribe({
       next: (r) => {
         this.busy.set(false);
-        this.apply(r.state, r.partner);
+        this.optedIn.set(r.optedIn);
+        this.remaining.set(r.remaining);
       },
       error: (e) => {
         this.busy.set(false);
+        this.optedIn.set(!on);
+        (event.target as HTMLInputElement).checked = !on;
         this.error.set(errorInfo(e).message);
       },
     });
   }
 
-  /** Leaves the finished pairing and goes straight into the line again. */
-  again(): void {
+  join(): void {
     this.error.set(null);
+    this.nobody.set(false);
     this.busy.set(true);
-    this.api.surpriseCancel().subscribe({
-      next: () => {
+    this.api.surpriseJoin().subscribe({
+      next: (r) => {
         this.busy.set(false);
-        this.join();
+        this.remaining.set(r.remaining);
+        this.partner.set(r.partner);
+        this.nobody.set(r.state === 'NONE');
       },
       error: (e) => {
         this.busy.set(false);
@@ -191,7 +231,7 @@ export class SurpriseComponent implements OnInit, OnDestroy {
     this.api.removeMatch(userId).subscribe({
       next: () => {
         this.busy.set(false);
-        this.apply('IDLE', null);
+        this.partner.set(null);
       },
       error: (e) => {
         this.busy.set(false);
@@ -200,51 +240,8 @@ export class SurpriseComponent implements OnInit, OnDestroy {
     });
   }
 
-  stop(): void {
-    this.busy.set(true);
-    this.api.surpriseCancel().subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.apply('IDLE', null);
-      },
-      error: (e) => {
-        this.busy.set(false);
-        this.error.set(errorInfo(e).message);
-      },
-    });
-  }
-
-  private apply(state: SurpriseState, partner: Card | null): void {
-    this.state.set(state);
-    this.partner.set(partner);
-    if (state === 'WAITING') {
-      this.startPolling();
-    } else {
-      this.stopPolling();
-    }
-  }
-
-  private startPolling(): void {
-    if (this.timer) {
-      return;
-    }
-    this.timer = setInterval(() => {
-      if (document.hidden) {
-        return;
-      }
-      this.api.surpriseStatus().subscribe({
-        next: (r) => this.apply(r.state, r.partner),
-        error: () => {
-          /* try again on the next tick */
-        },
-      });
-    }, 4000);
-  }
-
-  private stopPolling(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+  reported(): void {
+    this.reporting.set(false);
+    this.partner.set(null);
   }
 }

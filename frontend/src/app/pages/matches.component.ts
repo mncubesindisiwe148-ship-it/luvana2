@@ -7,13 +7,14 @@ import { PhotoComponent } from '../shared/photo.component';
 import { PhotoGalleryComponent } from '../shared/photo-gallery.component';
 import { ProfileFactsComponent } from '../shared/profile-facts.component';
 import { KmPipe } from '../shared/km.pipe';
+import { ReportSheetComponent } from '../shared/report-sheet.component';
 import { VoicePlayerComponent } from '../shared/voice-player.component';
 import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 
 @Component({
   selector: 'app-matches',
   standalone: true,
-  imports: [KmPipe, RouterLink, PhotoComponent, PhotoGalleryComponent, ProfileFactsComponent, VoicePlayerComponent, VerifiedBadgeComponent],
+  imports: [KmPipe, ReportSheetComponent, RouterLink, PhotoComponent, PhotoGalleryComponent, ProfileFactsComponent, VoicePlayerComponent, VerifiedBadgeComponent],
   styles: [
     `
       .hint {
@@ -179,9 +180,17 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
               <a class="btn" [routerLink]="['/chat', c.id]" (click)="closeProfile()">Send a message</a>
             }
             <button type="button" class="btn btn-ghost pm-close" (click)="closeProfile()">Close</button>
+            @if (profile(); as c) {
+              <button type="button" class="btn btn-ghost pm-close" (click)="reporting.set(true)">Report {{ c.firstName }}</button>
+            }
           </div>
         </div>
       </div>
+      @if (reporting()) {
+        @if (profile(); as c) {
+          <app-report-sheet [userId]="c.id" [name]="c.firstName" (closed)="reporting.set(false)" (done)="reportDone(c.id)" />
+        }
+      }
     }
   `,
 })
@@ -199,6 +208,7 @@ export class MatchesComponent implements OnInit {
   readonly profileLoading = signal(false);
   readonly profileError = signal<string | null>(null);
   readonly profile = signal<Card | null>(null);
+  readonly reporting = signal(false);
 
   /** Tapping the picture opens the profile. Tapping anywhere else on the row still opens the chat. */
   openProfile(e: Event, m: MatchItem): void {
@@ -227,6 +237,13 @@ export class MatchesComponent implements OnInit {
   closeProfile(): void {
     this.profileOpen.set(false);
     this.profile.set(null);
+    this.reporting.set(false);
+  }
+
+  /** The report was sent and the match removed: close the profile and take the person off the list. */
+  reportDone(userId: string): void {
+    this.closeProfile();
+    this.matches.set(this.matches().filter((x) => x.id !== userId));
   }
 
   // ---- swipe-left-to-reveal state ----

@@ -47,6 +47,7 @@ public class User {
     private Interest interestedIn;
 
     private String city;
+    private boolean surpriseOptIn;
     private Double latitude;
     private Double longitude;
     private String bio;
@@ -167,6 +168,14 @@ public class User {
 
     public void setInterestedIn(Interest interestedIn) {
         this.interestedIn = interestedIn;
+    }
+
+    public boolean isSurpriseOptIn() {
+        return surpriseOptIn;
+    }
+
+    public void setSurpriseOptIn(boolean surpriseOptIn) {
+        this.surpriseOptIn = surpriseOptIn;
     }
 
     public Double getLatitude() {

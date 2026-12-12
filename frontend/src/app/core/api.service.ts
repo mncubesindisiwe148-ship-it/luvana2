@@ -84,11 +84,12 @@ export interface MatchItem {
   verified: boolean;
 }
 
-export type SurpriseState = 'IDLE' | 'WAITING' | 'MATCHED';
-
 export interface SurpriseResult {
-  state: SurpriseState;
+  /** MATCHED when somebody was found, NONE when nobody is available right now. */
+  state: 'MATCHED' | 'NONE';
   partner: Card | null;
+  optedIn: boolean;
+  remaining: number;
 }
 
 export interface Notifications {
@@ -198,12 +199,16 @@ export class ApiService {
     return this.http.get<SurpriseResult>('/api/surprise/status');
   }
 
+  surpriseOptIn(on: boolean): Observable<SurpriseResult> {
+    return this.http.put<SurpriseResult>('/api/surprise/opt-in', { on });
+  }
+
   surpriseJoin(): Observable<SurpriseResult> {
     return this.http.post<SurpriseResult>('/api/surprise/join', {});
   }
 
-  surpriseCancel(): Observable<void> {
-    return this.http.post<void>('/api/surprise/cancel', {});
+  reportMatch(userId: string, reason: string): Observable<void> {
+    return this.http.post<void>(`/api/matches/${userId}/report`, { reason });
   }
 
   likes(): Observable<Card[]> {

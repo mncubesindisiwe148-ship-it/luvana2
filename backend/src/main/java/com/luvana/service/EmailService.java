@@ -135,6 +135,37 @@ public class EmailService {
         });
     }
 
+    /** Tells the owner that somebody was reported. Runs in the background; a mail problem never blocks the report. */
+    public void notifyOwnerReport(String reportedName, String reportedEmail, String reason) {
+        if (!isConfigured() || ownerEmail.isEmpty()) {
+            return;
+        }
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                Map<String, Object> body = Map.of(
+                        "sender", Map.of("name", fromName, "email", fromEmail),
+                        "to", List.of(Map.of("email", ownerEmail)),
+                        "subject", "Luvana report: " + (reportedName == null ? "someone" : reportedName),
+                        "htmlContent", "<div style=\"font-family:Arial,sans-serif;font-size:16px\">"
+                                + "<h2>A profile was reported</h2>"
+                                + "<p><b>Reported:</b> " + HtmlUtils.htmlEscape(String.valueOf(reportedName))
+                                + " (" + HtmlUtils.htmlEscape(String.valueOf(reportedEmail)) + ")"
+                                + "<br><b>Reason:</b> " + HtmlUtils.htmlEscape(reason) + "</p>"
+                                + "<p>See all reports in Neon: select * from reports order by created_at desc;</p></div>");
+                rest.post()
+                        .uri(BREVO_URL)
+                        .header("api-key", apiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .body(body)
+                        .retrieve()
+                        .toBodilessEntity();
+            } catch (Exception e) {
+                log.warn("Owner report notification failed: {}", e.getMessage());
+            }
+        });
+    }
+
     private static String html(String firstName, String code, String intro, String footer) {
         String name = HtmlUtils.htmlEscape(firstName == null ? "there" : firstName);
         return """

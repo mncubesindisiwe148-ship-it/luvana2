@@ -30,6 +30,23 @@ public interface UserRepository extends JpaRepository<User, UUID> {
                         @Param("interests") Collection<Interest> interests,
                         Pageable page);
 
+    /** People who switched Surprise me on and are a fit for {@code me} who I have never swiped on or been swiped by. */
+    @Query("""
+            select u from User u
+            where u.id <> :me
+              and u.profileComplete = true
+              and u.surpriseOptIn = true
+              and u.gender in :genders
+              and u.interestedIn in :interests
+              and u.id not in (select s.toUserId from Swipe s where s.fromUserId = :me)
+              and u.id not in (select s.fromUserId from Swipe s where s.toUserId = :me)
+            order by u.createdAt desc
+            """)
+    List<User> surpriseCandidates(@Param("me") UUID me,
+                                  @Param("genders") Collection<Gender> genders,
+                                  @Param("interests") Collection<Interest> interests,
+                                  Pageable page);
+
     @Query("""
             select u from User u
             where u.id in (select s.toUserId from Swipe s where s.fromUserId = :me and s.liked = true)

@@ -99,8 +99,17 @@ public final class Dtos {
             List<String> interests) {
     }
 
-    /** state is IDLE, WAITING or MATCHED; partner is only set when MATCHED. */
-    public record SurpriseResponse(String state, CardResponse partner) {
+    /**
+     * state is MATCHED (partner is set) or NONE (nobody is available right now). optedIn says whether this person is
+     * part of Surprise me, and remaining is how many surprises they have left in the next 24 hours.
+     */
+    public record SurpriseResponse(String state, CardResponse partner, boolean optedIn, int remaining) {
+    }
+
+    public record OptInRequest(boolean on) {
+    }
+
+    public record ReportRequest(@jakarta.validation.constraints.NotBlank String reason) {
     }
 
     public record SwipeRequest(boolean liked) {
