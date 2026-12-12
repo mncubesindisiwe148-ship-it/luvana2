@@ -1,7 +1,0 @@
-**/node_modules
-**/dist
-**/.angular
-**/target
-.git
-.env
-*.md
