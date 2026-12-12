@@ -99,6 +99,10 @@ public final class Dtos {
             List<String> interests) {
     }
 
+    /** state is IDLE, WAITING or MATCHED; partner is only set when MATCHED. */
+    public record SurpriseResponse(String state, CardResponse partner) {
+    }
+
     public record SwipeRequest(boolean liked) {
     }
 
