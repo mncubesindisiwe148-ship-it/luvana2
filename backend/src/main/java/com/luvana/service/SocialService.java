@@ -65,7 +65,7 @@ public class SocialService {
             case NONBINARY -> List.of(Interest.EVERYONE);
         };
         List<User> pool = users.discover(meId, genders, interests, PageRequest.of(0, DISCOVER_POOL));
-        return weightedPick(pool, DISCOVER_PAGE).stream().map(this::card).toList();
+        return weightedPick(pool, DISCOVER_PAGE).stream().map(u -> card(me, u)).toList();
     }
 
     /**
@@ -88,7 +88,7 @@ public class SocialService {
     /** Everyone who liked me and is still waiting for an answer. Liking them back creates the match. */
     @Transactional(readOnly = true)
     public List<CardResponse> likesReceived(UUID meId) {
-        requireComplete(meId);
+        User me = requireComplete(meId);
         List<Swipe> pending = swipes.pendingLikes(meId, PageRequest.of(0, 50));
         Map<UUID, User> byId = users.findAllById(pending.stream().map(Swipe::getFromUserId).toList()).stream()
                 .collect(Collectors.toMap(User::getId, u -> u));
@@ -96,7 +96,7 @@ public class SocialService {
         for (Swipe s : pending) {
             User u = byId.get(s.getFromUserId());
             if (u != null && u.isProfileComplete()) {
-                out.add(card(u));
+                out.add(card(me, u));
             }
         }
         return out;
@@ -141,9 +141,10 @@ public class SocialService {
     @Transactional(readOnly = true)
     public CardResponse matchProfile(UUID meId, UUID otherId) {
         requireMatch(meId, otherId);
+        User me = users.findById(meId).orElseThrow();
         User other = users.findById(otherId).filter(User::isProfileComplete).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "NO_USER", "That profile isn't available."));
-        return card(other);
+        return card(me, other);
     }
 
     @Transactional(readOnly = true)
@@ -152,9 +153,10 @@ public class SocialService {
         for (Object[] row : messages.unreadBySender(meId)) {
             unread.put((UUID) row[0], ((Number) row[1]).intValue());
         }
+        User me = users.findById(meId).orElseThrow();
         return users.matches(meId).stream()
                 .map(u -> new MatchResponse(u.getId(), u.getFirstName(),
-                        ProfileService.ageOf(u.getBirthDate()), u.getCity(), unread.getOrDefault(u.getId(), 0),
+                        ProfileService.ageOf(u.getBirthDate()), distanceKm(me, u), unread.getOrDefault(u.getId(), 0),
                         u.isVerified()))
                 .toList();
     }
@@ -239,8 +241,22 @@ public class SocialService {
         return u;
     }
 
-    private CardResponse card(User u) {
-        return new CardResponse(u.getId(), u.getFirstName(), ProfileService.ageOf(u.getBirthDate()), u.getCity(),
+    /** Whole kilometres between two people (at least 1), or null when either location is unknown. */
+    static Integer distanceKm(User a, User b) {
+        if (a.getLatitude() == null || a.getLongitude() == null || b.getLatitude() == null
+                || b.getLongitude() == null) {
+            return null;
+        }
+        double dLat = Math.toRadians(b.getLatitude() - a.getLatitude());
+        double dLon = Math.toRadians(b.getLongitude() - a.getLongitude());
+        double h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(Math.toRadians(a.getLatitude()))
+                * Math.cos(Math.toRadians(b.getLatitude())) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        double km = 6371.0 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+        return (int) Math.max(1, Math.round(km));
+    }
+
+    private CardResponse card(User me, User u) {
+        return new CardResponse(u.getId(), u.getFirstName(), ProfileService.ageOf(u.getBirthDate()), distanceKm(me, u),
                 u.getBio(), u.getPromptQuestion(), u.getPromptAnswer(), voices.findDuration(u.getId()).orElse(null),
                 photos.slots(u.getId()), u.isVerified(), u.getHeightCm(), u.getSkinTone(), u.getIntention(),
                 com.luvana.model.Traits.split(u.getInterests()));
