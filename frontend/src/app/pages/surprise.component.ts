@@ -45,6 +45,7 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
             <button type="button" class="btn btn-ghost again" (click)="again()" [disabled]="busy()">
               {{ busy() ? 'Finding…' : 'Surprise me again' }}
             </button>
+            <button type="button" class="btn btn-ghost again" (click)="notInterested(c.id)" [disabled]="busy()">Not interested, remove</button>
           </div>
         </section>
         }
@@ -175,6 +176,22 @@ export class SurpriseComponent implements OnInit, OnDestroy {
       next: () => {
         this.busy.set(false);
         this.join();
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.error.set(errorInfo(e).message);
+      },
+    });
+  }
+
+  /** Removes the match (and any messages) and leaves this person behind. They are never paired with you again. */
+  notInterested(userId: string): void {
+    this.error.set(null);
+    this.busy.set(true);
+    this.api.removeMatch(userId).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.apply('IDLE', null);
       },
       error: (e) => {
         this.busy.set(false);

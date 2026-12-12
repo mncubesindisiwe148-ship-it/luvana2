@@ -5,13 +5,14 @@ import { errorInfo } from '../core/errors';
 import { NotificationsService } from '../core/notifications.service';
 import { BlindPhotoComponent } from '../shared/blind-photo.component';
 import { ProfileFactsComponent } from '../shared/profile-facts.component';
+import { KmPipe } from '../shared/km.pipe';
 import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 import { VoicePlayerComponent } from '../shared/voice-player.component';
 
 @Component({
   selector: 'app-likes',
   standalone: true,
-  imports: [RouterLink, BlindPhotoComponent, ProfileFactsComponent, VerifiedBadgeComponent, VoicePlayerComponent],
+  imports: [KmPipe, RouterLink, BlindPhotoComponent, ProfileFactsComponent, VerifiedBadgeComponent, VoicePlayerComponent],
   template: `
     <div class="container page">
       <h1 class="center">💙 Likes</h1>
@@ -34,7 +35,7 @@ import { VoicePlayerComponent } from '../shared/voice-player.component';
           <article class="profile-card like-card">
             <div class="pc-head">
               <h2>{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
-              <span>{{ c.city }}</span>
+              <span>{{ c.distanceKm | km }}</span>
             </div>
             <app-voice-player [userId]="c.id" [seconds]="c.voiceDurationSeconds" />
             <app-profile-facts [facts]="c" />

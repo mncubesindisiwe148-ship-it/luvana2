@@ -73,6 +73,18 @@ public class ProfileService {
                 u.isProfileComplete(), photos.existsByUserIdAndFlaggedTrue(u.getId()));
     }
 
+    /** Remembers where the person is, rounded to about 1 km, so other people see how far away they are. */
+    @Transactional
+    public void saveLocation(UUID id, double lat, double lon) {
+        if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_LOCATION", "That location isn't valid.");
+        }
+        User u = load(id);
+        u.setLatitude(Math.round(lat * 100.0) / 100.0);
+        u.setLongitude(Math.round(lon * 100.0) / 100.0);
+        users.save(u);
+    }
+
     public MeResponse me(UUID id) {
         return toMe(load(id));
     }

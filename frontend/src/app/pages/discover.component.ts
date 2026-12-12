@@ -7,11 +7,12 @@ import { VerifiedBadgeComponent } from '../shared/verified-badge.component';
 import { VoicePlayerComponent } from '../shared/voice-player.component';
 import { BlindPhotoComponent } from '../shared/blind-photo.component';
 import { ProfileFactsComponent } from '../shared/profile-facts.component';
+import { KmPipe } from '../shared/km.pipe';
 
 @Component({
   selector: 'app-discover',
   standalone: true,
-  imports: [RouterLink, VoicePlayerComponent, BlindPhotoComponent, ProfileFactsComponent, VerifiedBadgeComponent],
+  imports: [KmPipe, RouterLink, VoicePlayerComponent, BlindPhotoComponent, ProfileFactsComponent, VerifiedBadgeComponent],
   styles: [
     `
       .listen {
@@ -92,7 +93,7 @@ import { ProfileFactsComponent } from '../shared/profile-facts.component';
           <span class="stamp nope-stamp" [style.opacity]="nopeOpacity()">PASS</span>
           <div class="pc-head">
             <h2>{{ c.firstName }}, {{ c.age }}@if (c.verified) {<app-verified-badge [size]="22" />}</h2>
-            <span>{{ c.city }}</span>
+            <span>{{ c.distanceKm | km }}</span>
           </div>
           <p class="listen">🎧 Listen first. Their voice tells you more than a photo.</p>
           <app-voice-player [userId]="c.id" [seconds]="c.voiceDurationSeconds" />
