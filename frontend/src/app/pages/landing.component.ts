@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { InstallService } from '../core/install.service';
 
 @Component({
   selector: 'app-landing',
@@ -17,6 +18,9 @@ import { RouterLink } from '@angular/router';
         <a routerLink="/register" class="btn">Create your account</a>
         <a routerLink="/login" class="btn btn-ghost">Sign in</a>
       </div>
+      @if (!install.installed()) {
+        <p class="get-app"><a href="#get-the-app" (click)="onInstall($event)">Get the app on your phone</a></p>
+      }
     </section>
 
     <section class="container features">
@@ -33,6 +37,39 @@ import { RouterLink } from '@angular/router';
         <p>Like someone, and if they like you back, start talking. Simple, warm, designed to be deleted.</p>
       </article>
     </section>
+
+    @if (!install.installed()) {
+      <section class="container getapp" id="get-the-app" aria-labelledby="app-title">
+        <h2 id="app-title">Get Luvana on your phone</h2>
+        <p class="how-note">It installs straight from this website. No app store and no download to wait for, and it opens full screen like any other app.</p>
+
+        @if (install.canPrompt()) {
+          <button type="button" class="btn install-now" (click)="installNow()">Install Luvana</button>
+        }
+        @if (message()) {
+          <p class="install-msg" role="status">{{ message() }}</p>
+        }
+
+        <div class="steps-grid">
+          <article class="steps" [class.mine]="install.platform === 'android'">
+            <h3>Android</h3>
+            <ol>
+              <li>Open this page in <strong>Chrome</strong>.</li>
+              <li>Tap <strong>Install Luvana</strong> above, or the <strong>⋮</strong> menu, then <strong>Install app</strong> (or <strong>Add to Home screen</strong>).</li>
+              <li>Tap <strong>Install</strong>. Luvana appears with your other apps.</li>
+            </ol>
+          </article>
+          <article class="steps" [class.mine]="install.platform === 'ios'">
+            <h3>iPhone</h3>
+            <ol>
+              <li>Open this page in <strong>Safari</strong> (it won't work from inside other apps).</li>
+              <li>Tap the <strong>Share</strong> button, the square with an arrow.</li>
+              <li>Scroll down, tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+            </ol>
+          </article>
+        </div>
+      </section>
+    }
 
     <section class="container how" aria-labelledby="how-title">
       <h2 id="how-title">See how it works</h2>
@@ -119,6 +156,52 @@ import { RouterLink } from '@angular/router';
         color: var(--sky-300);
         font: 700 1.1rem var(--serif);
       }
+      .get-app {
+        margin: 14px 0 0;
+        font-size: 0.95rem;
+      }
+      .getapp {
+        padding: 28px 0 8px;
+        text-align: center;
+      }
+      .install-now {
+        margin: 14px 0 4px;
+      }
+      .install-msg {
+        margin: 8px 0 0;
+        color: var(--sky-300);
+      }
+      .steps-grid {
+        display: grid;
+        gap: 14px;
+        margin-top: 18px;
+        text-align: left;
+      }
+      .steps {
+        padding: 16px 18px;
+        border-radius: 18px;
+        border: 1px solid rgba(159, 208, 255, 0.25);
+        background: rgba(255, 255, 255, 0.04);
+      }
+      .steps.mine {
+        border-color: var(--sky-300);
+        background: rgba(109, 182, 255, 0.1);
+      }
+      .steps h3 {
+        margin: 0 0 6px;
+      }
+      .steps ol {
+        margin: 0;
+        padding-left: 20px;
+        display: grid;
+        gap: 6px;
+        color: var(--sky-200);
+      }
+      @media (min-width: 700px) {
+        .steps-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
       .how-note {
         margin: 6px 0 0;
         font-size: 0.8rem;
@@ -135,6 +218,24 @@ import { RouterLink } from '@angular/router';
   ],
 })
 export class LandingComponent {
+  readonly install = inject(InstallService);
+  readonly message = signal<string | null>(null);
+
+  /** Scrolls to the install steps, and starts the one-tap install straight away when the browser allows it. */
+  onInstall(event: Event): void {
+    event.preventDefault();
+    document.getElementById('get-the-app')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (this.install.canPrompt()) {
+      void this.installNow();
+    }
+  }
+
+  async installNow(): Promise<void> {
+    this.message.set(null);
+    const ok = await this.install.install();
+    this.message.set(ok ? 'Luvana is installing. Look for it with your other apps.' : null);
+  }
+
   readonly screens = [
     {
       src: '/screens/discover.webp',

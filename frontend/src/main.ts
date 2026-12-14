@@ -10,6 +10,17 @@ import { config } from './app/core/config';
  *  3. start the app behind the loading screen, then fade the loading screen away
  */
 
+// Android Chrome offers a one-tap install; catch it now, the landing page uses it later.
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  (window as unknown as { __lvInstall?: Event }).__lvInstall = e;
+  window.dispatchEvent(new Event('lv-install-ready'));
+});
+window.addEventListener('appinstalled', () => {
+  (window as unknown as { __lvInstall?: Event }).__lvInstall = undefined;
+  window.dispatchEvent(new Event('lv-installed'));
+});
+
 const BACKEND_WAIT_MS = 3 * 60 * 1000;
 
 function setMessage(text: string): void {
